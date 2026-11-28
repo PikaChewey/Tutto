@@ -362,4 +362,12 @@ final class SwitcherScrollTests: XCTestCase {
         XCTAssertNil(SwitcherScroll.sideways(dx: 5, dy: 5))
         XCTAssertNil(SwitcherScroll.sideways(dx: 0, dy: 0))
     }
+
+    func testOffsetMovesAlongAndStopsAtTheEnds() {
+        XCTAssertEqual(SwitcherScroll.offset(from: 100, delta: -12, precise: true, content: 2000, visible: 800), 112)
+        XCTAssertEqual(SwitcherScroll.offset(from: 100, delta: 1, precise: false, content: 2000, visible: 800), 60)
+        XCTAssertEqual(SwitcherScroll.offset(from: 10, delta: 30, precise: true, content: 2000, visible: 800), 0)
+        XCTAssertEqual(SwitcherScroll.offset(from: 1190, delta: -30, precise: true, content: 2000, visible: 800), 1200)
+        XCTAssertEqual(SwitcherScroll.offset(from: 0, delta: -30, precise: true, content: 500, visible: 800), 0)
+    }
 }

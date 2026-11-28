@@ -418,4 +418,11 @@ public enum SwitcherScroll {
     public static func sideways(dx: Double, dy: Double) -> Double? {
         abs(dy) > abs(dx) ? dy : nil
     }
+
+    /// Where the cards' scroll position lands after `delta` (points for a trackpad, lines for a
+    /// wheel notch), kept within the cards. A negative delta moves further along.
+    public static func offset(from current: Double, delta: Double, precise: Bool, content: Double, visible: Double) -> Double {
+        let points = precise ? delta : delta * 40
+        return min(max(current - points, 0), max(content - visible, 0))
+    }
 }

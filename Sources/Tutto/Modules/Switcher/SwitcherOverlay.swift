@@ -82,9 +82,13 @@ final class SwitcherOverlay {
         if scrollMonitor == nil {
             scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
                 let window = event.windowNumber
-                let ours = MainActor.assumeIsolated { window == self?.panel.windowNumber }
-                guard ours else { return event }
-                return SwitcherOverlay.sideways(event) ?? event
+                guard let vertical = SwitcherScroll.sideways(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY) else { return event }
+                let precise = event.hasPreciseScrollingDeltas
+                let handled = MainActor.assumeIsolated { () -> Bool in
+                    guard let self, window == self.panel.windowNumber else { return false }
+                    return self.scrollCards(by: vertical, precise: precise)
+                }
+                return handled ? nil : event
             }
         }
         if pointerTimer == nil {
@@ -105,21 +109,23 @@ final class SwitcherOverlay {
         actions.select(index)
     }
 
-    /// A scroll that went mostly up or down, turned sideways (nil for one that already went sideways).
-    nonisolated private static func sideways(_ event: NSEvent) -> NSEvent? {
-        guard let cg = event.cgEvent?.copy(),
-              SwitcherScroll.sideways(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY) != nil else { return nil }
-        let pairs: [(CGEventField, CGEventField)] = [
-            (.scrollWheelEventDeltaAxis1, .scrollWheelEventDeltaAxis2),
-            (.scrollWheelEventPointDeltaAxis1, .scrollWheelEventPointDeltaAxis2),
-        ]
-        for (vertical, horizontal) in pairs {
-            cg.setIntegerValueField(horizontal, value: cg.getIntegerValueField(vertical))
-            cg.setIntegerValueField(vertical, value: 0)
-        }
-        cg.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: cg.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1))
-        cg.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: 0)
-        return NSEvent(cgEvent: cg)
+    /// Moves the cards along for a scroll that went up or down. False if there's no list to move.
+    private func scrollCards(by delta: Double, precise: Bool) -> Bool {
+        guard let scroll = Self.scrollView(in: panel.contentView), let document = scroll.documentView else { return false }
+        let clip = scroll.contentView
+        let x = SwitcherScroll.offset(from: clip.bounds.origin.x, delta: delta, precise: precise,
+                                      content: document.frame.width, visible: clip.bounds.width)
+        clip.scroll(to: NSPoint(x: x, y: clip.bounds.origin.y))
+        scroll.reflectScrolledClipView(clip)
+        return true
+    }
+
+    /// The cards' scroll view (SwiftUI's ScrollView is an NSScrollView underneath).
+    private static func scrollView(in view: NSView?) -> NSScrollView? {
+        guard let view else { return nil }
+        if let scroll = view as? NSScrollView { return scroll }
+        for sub in view.subviews { if let found = scrollView(in: sub) { return found } }
+        return nil
     }
 
     /// The card at a screen point (AppKit coordinates).
