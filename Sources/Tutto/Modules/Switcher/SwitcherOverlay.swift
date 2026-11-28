@@ -11,6 +11,7 @@
 
 import AppKit
 import SwiftUI
+import TuttoKit
 
 struct SwitcherActions {
     var select: (Int) -> Void
@@ -32,6 +33,7 @@ final class SwitcherOverlay {
     private let panel: SwitcherPanel
     private var clickMonitor: Any?
     private var cardClickMonitor: Any?
+    private var scrollMonitor: Any?
     private var pointerTimer: Timer?
 
     enum Metrics {
@@ -76,6 +78,15 @@ final class SwitcherOverlay {
                 return handled ? nil : event
             }
         }
+        // The cards scroll sideways; up and down on a wheel or trackpad scrolls them too.
+        if scrollMonitor == nil {
+            scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                let window = event.windowNumber
+                let ours = MainActor.assumeIsolated { window == self?.panel.windowNumber }
+                guard ours else { return event }
+                return SwitcherOverlay.sideways(event) ?? event
+            }
+        }
         if pointerTimer == nil {
             let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.followPointer() }
@@ -92,6 +103,23 @@ final class SwitcherOverlay {
         guard panel.frame.contains(point), session.pointer.moved(to: point),
               let index = card(at: point), index != session.selection else { return }
         actions.select(index)
+    }
+
+    /// A scroll that went mostly up or down, turned sideways (nil for one that already went sideways).
+    nonisolated private static func sideways(_ event: NSEvent) -> NSEvent? {
+        guard let cg = event.cgEvent?.copy(),
+              SwitcherScroll.sideways(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY) != nil else { return nil }
+        let pairs: [(CGEventField, CGEventField)] = [
+            (.scrollWheelEventDeltaAxis1, .scrollWheelEventDeltaAxis2),
+            (.scrollWheelEventPointDeltaAxis1, .scrollWheelEventPointDeltaAxis2),
+        ]
+        for (vertical, horizontal) in pairs {
+            cg.setIntegerValueField(horizontal, value: cg.getIntegerValueField(vertical))
+            cg.setIntegerValueField(vertical, value: 0)
+        }
+        cg.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: cg.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1))
+        cg.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: 0)
+        return NSEvent(cgEvent: cg)
     }
 
     /// The card at a screen point (AppKit coordinates).
@@ -127,6 +155,8 @@ final class SwitcherOverlay {
         clickMonitor = nil
         if let cardClickMonitor { NSEvent.removeMonitor(cardClickMonitor) }
         cardClickMonitor = nil
+        if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
+        scrollMonitor = nil
         pointerTimer?.invalidate()
         pointerTimer = nil
         panel.orderOut(nil)

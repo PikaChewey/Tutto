@@ -408,3 +408,14 @@ public enum WindowNaming {
         abs(a.minX - b.minX) <= 4 && abs(a.minY - b.minY) <= 4 && abs(a.width - b.width) <= 4 && abs(a.height - b.height) <= 4
     }
 }
+
+// MARK: - Scrolling the cards
+
+/// The cards run sideways, but a mouse wheel or two fingers moved up and down should scroll them
+/// too. Scrolling down (content moving up, a negative delta) goes further along, as scrolling right does.
+public enum SwitcherScroll {
+    /// The sideways delta to use for a scroll that went mostly up or down, or nil to leave it as it is.
+    public static func sideways(dx: Double, dy: Double) -> Double? {
+        abs(dy) > abs(dx) ? dy : nil
+    }
+}

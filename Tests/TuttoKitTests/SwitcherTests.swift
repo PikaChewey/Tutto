@@ -349,3 +349,17 @@ final class PointerIntentTests: XCTestCase {
         XCTAssertTrue(pointer.moved(to: CGPoint(x: 543, y: 400)))
     }
 }
+
+final class SwitcherScrollTests: XCTestCase {
+    func testUpAndDownBecomeSideways() {
+        // Scrolling down (content moving up, negative) goes further along, like scrolling right.
+        XCTAssertEqual(SwitcherScroll.sideways(dx: 0, dy: -12), -12)
+        XCTAssertEqual(SwitcherScroll.sideways(dx: 1, dy: 8), 8)
+    }
+
+    func testSidewaysIsLeftAlone() {
+        XCTAssertNil(SwitcherScroll.sideways(dx: -10, dy: 2))
+        XCTAssertNil(SwitcherScroll.sideways(dx: 5, dy: 5))
+        XCTAssertNil(SwitcherScroll.sideways(dx: 0, dy: 0))
+    }
+}
