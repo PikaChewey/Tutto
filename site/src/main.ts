@@ -1,70 +1,98 @@
 import "./styles.css";
 import "./model.css";
-import { Desktop, type Done } from "./desktop";
+import "./mac/os.css";
+import "./mac/tutto.css";
+import "./page.css";
 import { Panel } from "./panel";
+import { Mac, W, H, type Done } from "./mac/mac";
+import { Tour } from "./mac/tour";
+import { agentsDemo, clipboardDemo, countUp, muteDemo, readingsDemo, reveals, switcherDemo } from "./sections";
 import { small } from "./icons";
+import { ensureIconDefs } from "./mac/apps";
 
+const q = new URLSearchParams(location.search);
 document.querySelectorAll<HTMLElement>(".ghi").forEach((g) => (g.innerHTML = small.github));
 
-// ?panel: the panel alone over #808080 at its own size, for the match test against the app's render.
-if (new URLSearchParams(location.search).has("panel")) {
+if (q.has("panel")) {
+  // The panel alone over #808080, for the match test against the app's render.
   document.body.className = "panel-only";
   document.body.innerHTML = `<div class="solo"></div>`;
-  const p = new Panel(() => {}, { real: new URLSearchParams(location.search).has("real") });
-  document.querySelector(".solo")!.appendChild(p.el);
+  document.querySelector(".solo")!.appendChild(new Panel(() => {}, { real: q.has("real") }).el);
+  (window as any).__ready = true;
+} else if (q.has("model")) {
+  // The Mac alone at 1:1, for the real-versus-model crops.
+  document.body.className = "surface-only";
+  document.body.innerHTML = "";
+  const host = document.createElement("div");
+  host.className = "surface-host";
+  document.body.appendChild(host);
+  const mac = new Mac(() => {});
+  host.appendChild(mac.root);
+  (window as any).tutto = { mac };
+  (window as any).__ready = true;
+} else if (q.has("surface")) {
+  // One of Tutto's surfaces alone, on the colour its render was drawn on (match test).
+  document.body.className = "surface-only";
+  document.body.innerHTML = "";
+  document.body.style.background = `#${q.get("bg") ?? "4a4a4a"}`;
+  const host = document.createElement("div");
+  host.className = "surface-host";
+  document.body.appendChild(host);
+  const mac = new Mac(() => {});
+  mac.root.style.background = "transparent";
+  host.appendChild(mac.root);
+  const what = q.get("surface");
+  mac.root.querySelectorAll(".wall, .wins, .mb, .dock2, .widget").forEach((n) => ((n as HTMLElement).style.visibility = "hidden"));
+  if (what === "switcher") { (window as any).__swIcons = true; mac.close("doc"); mac.switcherStep(1); }
+  if (what === "clipboard") mac.openClipboard();
+  document.querySelectorAll<HTMLElement>(".tglass").forEach((g) => { g.style.background = `#${q.get("bg") ?? "4a4a4a"}`; g.style.backdropFilter = "none"; g.style.boxShadow = "inset 0 0 0 1px rgba(255,255,255,.12)"; });
+  (window as any).tutto = { mac };
   (window as any).__ready = true;
 } else {
-  const items: { id: Done; text: string; run: (d: Desktop) => void }[] = [
-    { id: "panel", text: "Open Tutto from the menu bar", run: (d) => d.togglePanel(true) },
-    { id: "hover", text: "Point at a tool to see its keys", run: (d) => { d.togglePanel(true); d.api.hover("record"); } },
-    { id: "mute", text: "Mute one app from Sound", run: (d) => { d.togglePanel(true); d.api.toggleChip("sound", true); setTimeout(() => d.api.mute("music"), 500); } },
-    { id: "switcher", text: "Switch windows with ⌘Tab", run: (d) => d.switcherStep(1) },
-    { id: "strip", text: "Move along the strip with ← →", run: (d) => d.move(1) },
-    { id: "width", text: "Cycle a window's width with R", run: (d) => d.cycleWidth() },
-    { id: "clipboard", text: "Paste from clipboard history", run: (d) => { d.openPalette(); setTimeout(() => d.palStep(1), 600); setTimeout(() => d.palOpen && d.pasteSelected(), 1300); } },
-    { id: "capture", text: "Capture an area and mark it up", run: (d) => d.captureArea(true) },
-  ];
-  const done = new Set<Done>();
-  const todo = document.getElementById("todo")!;
-  todo.innerHTML = items.map((it) => `<li data-id="${it.id}"><button type="button"><span class="box">${small.check}</span>${it.text}</button></li>`).join("");
-  const mark = (id: Done) => {
-    if (done.has(id)) return;
-    done.add(id);
-    todo.querySelector(`[data-id="${id}"]`)!.classList.add("done");
-    document.getElementById("count")!.textContent = `${done.size} of ${items.length}`;
-    document.getElementById("bar")!.style.transform = `scaleX(${done.size / items.length})`;
-  };
+  const phone = matchMedia("(max-width: 699px)").matches;
   const screen = document.getElementById("screen")!;
-  const desk = new Desktop(screen, mark);
-  const run = (id: Done) => {
-    const it = items.find((x) => x.id === id);
-    if (!it) return;
-    if (id !== "panel" && id !== "hover" && id !== "mute") desk.togglePanel(false);
-    it.run(desk);
-  };
-  todo.querySelectorAll<HTMLElement>("li").forEach((li) => li.querySelector("button")!.addEventListener("click", () => run(li.dataset.id as Done)));
+  let mac: Mac | null = null, tour: Tour | null = null;
 
-  // On-screen keys: the browser can't take ⌘Tab or most ⌘⇧ keys, so these stand in for them.
-  const keys: [string, string, () => void][] = [
-    ["⌘ Tab", "Switch windows", () => { desk.togglePanel(false); desk.switcherStep(1); }],
-    ["←", "Strip left", () => desk.move(-1)],
-    ["→", "Strip right", () => desk.move(1)],
-    ["R", "Width", () => desk.cycleWidth()],
-    ["⌃⇧V", "Clipboard", () => { desk.togglePanel(false); desk.openPalette(); }],
-    ["⇧⌘1", "Capture", () => desk.captureArea(true)],
-  ];
-  const keysEl = document.getElementById("keys")!;
-  keysEl.innerHTML = keys.map(([k, label], i) => `<button type="button" class="keybtn" data-k="${i}">${k.split(" ").map((x) => `<kbd>${x}</kbd>`).join("")}${label}</button>`).join("");
-  keysEl.querySelectorAll<HTMLElement>("button").forEach((b) => b.addEventListener("click", () => keys[+b.dataset.k!][2]()));
+  if (phone) {
+    // On a phone the Mac becomes what you'd hold: Tutto's panel at its own size, by touch.
+    document.getElementById("display")!.hidden = true;
+    const ph = document.getElementById("phone")!;
+    ph.hidden = false;
+    const p = new Panel(() => {});
+    ph.innerHTML = `<div class="ph-bar"><span>Tutto</span><span class="ph-say">Tap anything: it's the real panel</span></div>`;
+    ph.appendChild(p.el);
+    p.start();
+    (window as any).tutto = { panel: p };
+  } else {
+    mac = new Mac((d: Done) => { if (!tour?.running) mac!.markDone(d); });
+    screen.appendChild(mac.root);
+    const fit = () => {
+      const k = screen.clientWidth / W;
+      mac!.root.style.transform = `scale(${k})`;
+    };
+    new ResizeObserver(fit).observe(screen);
+    fit();
+    tour = new Tour(mac);
+    const startTour = () => { if (!document.hidden) tour!.start(); };
+    new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); setTimeout(startTour, q.has("notour") ? 1e9 : 1100); } }, { threshold: 0.5 }).observe(screen);
+    (window as any).tutto = { mac, tour };
+  }
 
-  // Tour links and #try=<item> deep links run an item on the model.
-  document.querySelectorAll<HTMLElement>("[data-try]").forEach((b) => b.addEventListener("click", () => {
-    document.getElementById("try")!.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-    setTimeout(() => run(b.dataset.try as Done), 450);
-  }));
-  // #try-switcher, #try-strip…: a link straight to one item on the model.
-  const hash = location.hash.match(/^#try-(\w+)/);
-  if (hash) setTimeout(() => { document.getElementById("try")!.scrollIntoView(); run(hash[1] as Done); }, 300);
+  // The sections' live pieces. The switcher's cards picture the model's own windows.
+  const pics = [
+    { app: "notes", title: "Launch checklist", w: 620, h: 470 }, { app: "web", title: "github.com/PikaChewey/Tutto", w: 840, h: 610 },
+    { app: "term", title: "app — -zsh", w: 580, h: 300 }, { app: "files", title: "Documents", w: 760, h: 470 }, { app: "music", title: "Evening Set", w: 330, h: 300 },
+  ].map((p) => {
+    const src = mac?.root.querySelector(`.wins > .app-${p.app}`);
+    return { ...p, html: src ? src.outerHTML.replace(/style="[^"]*"/, `style="position:relative;width:${p.w}px;height:${p.h}px;transform:none;opacity:1"`).replace(/ (min|gone|front)/g, "").replace(/data-w="[^"]*"/, "") : `<div class="ms-blank"></div>` };
+  });
+  switcherDemo(document.getElementById("demo-switcher")!, pics);
+  readingsDemo(document.getElementById("demo-readings")!);
+  muteDemo(document.getElementById("demo-mute")!);
+  clipboardDemo(document.getElementById("demo-clipboard")!);
+  agentsDemo(document.getElementById("demo-agents")!);
+  countUp(document.body);
+  reveals();
 
   document.getElementById("copy")!.addEventListener("click", async (e) => {
     const b = e.currentTarget as HTMLButtonElement;
@@ -73,6 +101,10 @@ if (new URLSearchParams(location.search).has("panel")) {
     setTimeout(() => (b.textContent = "Copy"), 1600);
   });
 
-  (window as any).tutto = { desk, done, items };
+  // #try-switcher, #try-clipboard…: a link straight to one thing on the model.
+  const hash = location.hash.match(/^#try-(\w+)/);
+  if (hash && mac) setTimeout(() => { tour?.handover(); mac!.run(hash[1] as Done); }, 400);
+  ensureIconDefs();
   (window as any).__ready = true;
+  void H;
 }

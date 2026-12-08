@@ -437,6 +437,29 @@ struct SnapshotExtras {
                 select: { _ in }, commit: { _ in }, saveRename: {}, cancelRename: {}, searchCommit: {}, searchCancel: {},
                 searchStep: { _ in }, clickedOutside: {})).frame(width: width, height: 286))
         })
+        // The switcher with made-up windows (for the site's match test: no real window shows).
+        extras.append(SnapshotExtras(name: "switcher-demo", inDefaultSet: false) { _ in
+            let session = SwitcherSession()
+            func icon(_ symbol: String) -> NSImage {
+                NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage(size: NSSize(width: 18, height: 18))
+            }
+            let rows: [(String, String, String)] = [("Notes", "Launch checklist", "note.text"), ("Browser", "Getting started", "globe"),
+                                                   ("Terminal", "~/app — zsh", "terminal"), ("Files", "Applications", "folder"),
+                                                   ("Music", "Evening Set", "music.note")]
+            session.all = rows.enumerated().map { i, r in
+                SwitcherItem(id: "demo\(i)", windowID: CGWindowID(90_000 + i), pid: 1, bundleID: "demo.\(r.0)", appName: r.0, icon: icon(r.2),
+                             title: r.1, rawTitle: r.1, customName: nil, isMinimized: false, isHidden: false, place: nil,
+                             frame: .zero, zIndex: i)
+            }
+            session.showPreviews = false
+            session.showHints = true
+            session.refilter(keepSelection: false)
+            session.selection = 1
+            let width = CGFloat(rows.count) * 222 - 14 + 44
+            return AnyView(SwitcherView(session: session, actions: SwitcherActions(
+                select: { _ in }, commit: { _ in }, saveRename: {}, cancelRename: {}, searchCommit: {}, searchCancel: {},
+                searchStep: { _ in }, clickedOutside: {})).frame(width: width, height: 286))
+        })
         extras.append(SnapshotExtras(name: "editor") { model in
             guard let screenshots = model.screenshots, let image = sampleImage() else { return AnyView(EmptyView()) }
             let editor = EditorWindowController(image: image, module: screenshots)

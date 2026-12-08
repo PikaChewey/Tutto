@@ -10,3 +10,4 @@ site/node_modules/
 site/dist/
 site/.impeccable/
 site/src/.impeccable/
+site/src/mac/.impeccable/
