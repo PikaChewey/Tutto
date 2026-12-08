@@ -361,8 +361,14 @@ struct DiskPage: View {
                             Text("\(Format.bytes(volume.available, style: .file)) free of \(Format.bytes(volume.total, style: .file))")
                                 .font(.system(size: 12).monospacedDigit())
                                 .foregroundStyle(Color.ink2)
+                                .help(Format.diskHelp(volume))
                         }
-                        Meter(value: volume.usedFraction, height: 4, alert: volume.usedFraction > 0.95)
+                        Meter(value: volume.usedFraction, height: 4, alert: volume.isAlmostFull)
+                        if volume.purgeable >= 50_000_000 {
+                            Text("\(Format.bytes(volume.purgeable, style: .file)) more macOS can clear on its own · Finder counts it as available")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Color.ink3)
+                        }
                     }
                     .padding(.vertical, 8)
                 }

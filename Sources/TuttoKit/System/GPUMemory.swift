@@ -15,7 +15,10 @@ import IOKit
 public struct GPUStats: Equatable, Sendable {
     public var model: String
     public var cores: Int?
-    /// 0…1. "Device" is what Activity Monitor's GPU History shows.
+    /// 0…1. "Device" is what Activity Monitor's GPU History shows. The driver measures it over the
+    /// time since anyone last read it: a read 5 ms after another said 4 % where one 200 ms later said
+    /// 16 % (M5, 2026-12-08). Read it once a second, as the panel does, and never twice in a row;
+    /// another monitor polling at the same time splits the interval with it.
     public var utilization: Double?
     public var renderer: Double?
     public var tiler: Double?

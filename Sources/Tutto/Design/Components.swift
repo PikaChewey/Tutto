@@ -345,17 +345,18 @@ enum Format {
         return parts.count == 2 ? (parts[0], parts[1]) : (text, "")
     }
 
-    /// Free space with at most three significant digits: "209 GB", "45.2 GB", "1.82 TB".
-    static func diskParts(_ value: Int64) -> (String, String) {
-        let units = ["B", "KB", "MB", "GB", "TB", "PB"]
-        var amount = Double(max(value, 0))
-        var index = 0
-        while amount >= 1000 && index < units.count - 1 {
-            amount /= 1000
-            index += 1
+    /// Free space with at most three significant digits: "209 GB", "45.2 GB", "1.82 TB" (the header
+    /// line writes it the same way).
+    static func diskParts(_ value: Int64) -> (String, String) { VolumeStats.sizeParts(value) }
+
+    /// The Disk tile's tooltip: what's free now, and the purgeable space Finder adds to it, so the
+    /// two numbers can't be mistaken for each other.
+    static func diskHelp(_ volume: VolumeStats) -> String {
+        var text = "\(VolumeStats.size(volume.available)) free now on \(volume.name)"
+        if volume.purgeable >= 50_000_000 {
+            text += " · \(VolumeStats.size(volume.purgeable)) more macOS can clear (Finder counts it as available)"
         }
-        let text = amount >= 100 ? String(format: "%.0f", amount) : (amount >= 10 ? String(format: "%.1f", amount) : String(format: "%.2f", amount))
-        return (text, units[index])
+        return text
     }
 
     static func rate(_ bytesPerSecond: Double?) -> String {

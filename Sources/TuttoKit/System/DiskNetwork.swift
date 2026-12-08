@@ -18,13 +18,57 @@ public struct VolumeStats: Identifiable, Equatable, Sendable {
     public var name: String
     public var url: URL
     public var total: Int64
-    /// Space available for things people actually save (includes purgeable space macOS will free).
+    /// Space free right now: what `df`, Disk Utility's container free space and macOS's own
+    /// low-space notices count ("Low disk space: 9.5 GB free").
     public var available: Int64
+    /// More space macOS can clear on demand (caches, local snapshots, downloaded iCloud files).
+    /// Finder and System Settings › Storage count it as "available" too.
+    public var purgeable: Int64
     public var isInternal: Bool
     public var isRoot: Bool
 
+    /// `freeNow` is `volumeAvailableCapacity`; `freeForImportantUsage` adds what macOS can purge
+    /// (`volumeAvailableCapacityForImportantUsage`). Showing the second as "free" read 0.5 GB
+    /// above what macOS warned about, on the same disk at the same moment (2026-12-08).
+    public init(name: String, url: URL, total: Int64, freeNow: Int64?, freeForImportantUsage: Int64?, isInternal: Bool, isRoot: Bool) {
+        self.name = name
+        self.url = url
+        self.total = total
+        available = freeNow ?? freeForImportantUsage ?? 0
+        purgeable = freeNow.flatMap { now in freeForImportantUsage.map { max($0 - now, 0) } } ?? 0
+        self.isInternal = isInternal
+        self.isRoot = isRoot
+    }
+
     public var used: Int64 { max(total - available, 0) }
     public var usedFraction: Double { total > 0 ? Double(used) / Double(total) : 0 }
+
+    /// Below this much free space the disk is "almost full": about 15 GB, the free space macOS's
+    /// own space manager (`deleted`) works to get back to (its goal on a 494 GB Mac was 14.8 GB,
+    /// and the kernel's low-disk warnings came at 10–12 GB free, 2026-12-07/08). On a small
+    /// disk, 5 % of it, so a 64 GB drive isn't "almost full" with a quarter of it free.
+    public static func almostFullBelow(total: Int64) -> Int64 { min(15_000_000_000, total / 20) }
+
+    public var isAlmostFull: Bool { total > 0 && available < Self.almostFullBelow(total: total) }
+
+    /// Free space with at most three significant digits, decimal units as Finder writes them:
+    /// ("209", "GB"), ("9.41", "GB"), ("1.82", "TB").
+    public static func sizeParts(_ value: Int64) -> (String, String) {
+        let units = ["B", "KB", "MB", "GB", "TB", "PB"]
+        var amount = Double(max(value, 0))
+        var index = 0
+        while amount >= 1000 && index < units.count - 1 {
+            amount /= 1000
+            index += 1
+        }
+        let text = amount >= 100 ? String(format: "%.0f", amount) : (amount >= 10 ? String(format: "%.1f", amount) : String(format: "%.2f", amount))
+        return (text, units[index])
+    }
+
+    public static func size(_ value: Int64) -> String {
+        let parts = sizeParts(value)
+        return "\(parts.0) \(parts.1)"
+    }
 }
 
 public struct DiskCounters: Equatable, Sendable {
@@ -42,10 +86,10 @@ public enum DiskReader {
             guard let values = try? url.resourceValues(forKeys: Set(keys)),
                   values.volumeIsBrowsable ?? true,
                   let total = values.volumeTotalCapacity, total > 0 else { return nil }
-            let important = values.volumeAvailableCapacityForImportantUsage ?? Int64(values.volumeAvailableCapacity ?? 0)
             return VolumeStats(name: values.volumeName ?? url.lastPathComponent, url: url, total: Int64(total),
-                               available: important, isInternal: values.volumeIsInternal ?? false,
-                               isRoot: values.volumeIsRootFileSystem ?? false)
+                               freeNow: values.volumeAvailableCapacity.map(Int64.init),
+                               freeForImportantUsage: values.volumeAvailableCapacityForImportantUsage,
+                               isInternal: values.volumeIsInternal ?? false, isRoot: values.volumeIsRootFileSystem ?? false)
         }
         .sorted { ($0.isRoot ? 0 : 1, $0.name) < ($1.isRoot ? 0 : 1, $1.name) }
     }

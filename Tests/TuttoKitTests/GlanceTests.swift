@@ -13,9 +13,10 @@ final class GlanceTests: XCTestCase {
     }
 
     private func glance(_ battery: BatteryInfo?, cpu: Double = 0.2, pressure: MemoryPressure? = .normal, hottest: Double? = 45,
-                        heat: Bool = false, diskUsed: Double? = 0.6) -> Glance {
-        Glance.make(battery: battery, cpu: cpu, memoryPressure: pressure, hottest: hottest, heatPressure: heat,
-                    diskFree: 96_000_000_000, diskUsed: diskUsed)
+                        heat: Bool = false, diskFree: Int64 = 96_000_000_000) -> Glance {
+        let disk = VolumeStats(name: "Macintosh HD", url: URL(fileURLWithPath: "/"), total: 494_000_000_000, freeNow: diskFree,
+                               freeForImportantUsage: diskFree, isInternal: true, isRoot: true)
+        return Glance.make(battery: battery, cpu: cpu, memoryPressure: pressure, hottest: hottest, heatPressure: heat, disk: disk)
     }
 
     func testACalmMacSaysItsBatteryState() {
@@ -31,7 +32,7 @@ final class GlanceTests: XCTestCase {
         XCTAssertEqual(glance(battery(8, left: 18), hottest: 99), Glance("Battery low", "18 min left", level: .alert))
         XCTAssertEqual(glance(battery(8, plugged: true), hottest: 99, heat: true), Glance("Running hot", "99°", level: .alert))
         XCTAssertEqual(glance(battery(55), pressure: .critical), Glance("Memory is full", "Pressure critical", level: .alert))
-        XCTAssertEqual(glance(battery(55), cpu: 0.95, diskUsed: 0.97).title, "Disk almost full")
+        XCTAssertEqual(glance(battery(55), cpu: 0.95, diskFree: 9_000_000_000), Glance("Disk almost full", "9.00 GB free", level: .notice))
         XCTAssertEqual(glance(battery(55, left: 120), pressure: .warning), Glance("On battery", "2 h 0 min left"))
         XCTAssertEqual(glance(battery(55), cpu: 0.91), Glance("Working hard", "CPU 91%", level: .notice))
     }

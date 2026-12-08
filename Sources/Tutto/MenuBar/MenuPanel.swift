@@ -544,9 +544,7 @@ struct PanelHeader: View {
             if let system = model.system {
                 VerdictLine(glance: Glance.make(battery: system.battery, cpu: system.cpu.total, memoryPressure: system.memory?.pressure,
                                                 hottest: model.sensors?.summary?.hottest,
-                                                heatPressure: HeatPressure.now,
-                                                diskFree: system.rootVolume?.available,
-                                                diskUsed: system.rootVolume?.usedFraction))
+                                                heatPressure: HeatPressure.now, disk: system.rootVolume))
             } else {
                 Text("Tutto")
                     .font(.system(size: 12.5, weight: .semibold))
@@ -638,6 +636,7 @@ struct BatteryCard: View {
                         Caption(powerCaption)
                     }
                     .fixedSize()
+                    .help(powerHelp)
                 }
                 .frame(height: 30)
                 .contentShape(Rectangle())
@@ -696,6 +695,16 @@ struct BatteryCard: View {
     /// The figure is what the Mac is using: from the adapter when plugged in, from the battery when not.
     private var powerCaption: String {
         battery.isPluggedIn ? "system" : "drain"
+    }
+
+    /// Which watts these are: the live sensor moves with the load, the battery's gauge averages.
+    private var powerHelp: String {
+        let source = battery.measuredSystemPower != nil ? "the Mac's own power sensor, live"
+            : battery.isPluggedIn ? "adapter in less what goes into the battery" : "the battery's gauge"
+        var text = "What the Mac is using now, from \(source)"
+        if battery.isPluggedIn, let input = battery.adapterInput { text += " · \(Format.watts(input)) W in from the adapter" }
+        if let into = battery.batteryPower, into > 0.5 { text += " · \(Format.watts(into)) W into the battery" }
+        return text
     }
 }
 
@@ -794,7 +803,7 @@ struct ReadingTile: View {
         case .memory:
             StatTile(caption: "Memory", value: Format.percent(system.memory?.usedFraction ?? 0), unit: "%", detail: memoryUsed,
                      alert: system.memory?.pressure == .critical, page: .memory,
-                     help: "Memory used · pressure \(system.memory?.pressure.label.lowercased() ?? "unknown")",
+                     help: memoryHelp,
                      spokenName: "Memory", spokenValue: "\(Format.percent(system.memory?.usedFraction ?? 0)) percent, \(memoryUsed) used",
                      wide: wide) {
                 Sparkline(values: system.memoryHistory, color: .themeAccent, stretch: true)
@@ -807,9 +816,10 @@ struct ReadingTile: View {
             }
         case .disk:
             let disk = system.rootVolume.map { Format.diskParts($0.available) } ?? ("—", "")
-            let full = (system.rootVolume?.usedFraction ?? 0) >= 0.95
+            // Free right now, as macOS's low-space notices count it, and "almost full" by the header's rule.
+            let full = system.rootVolume?.isAlmostFull ?? false
             StatTile(caption: "Disk", value: disk.0, unit: disk.1, detail: "free", alert: full, page: .disk,
-                     help: "Free space on \(system.rootVolume?.name ?? "the startup disk")",
+                     help: system.rootVolume.map(Format.diskHelp) ?? "Free space on the startup disk",
                      spokenName: "Disk", spokenValue: system.rootVolume == nil ? "unavailable" : "\(disk.0) \(disk.1) free", wide: wide) {
                 Meter(value: system.rootVolume?.usedFraction ?? 0, height: 4, alert: full, fill: .themeAccent, track: Color.ink.opacity(0.1))
                     .frame(height: 4)
@@ -857,6 +867,14 @@ struct ReadingTile: View {
     private var memoryUsed: String {
         guard let memory = system.memory else { return "" }
         return String(format: "%.1f GB", Double(memory.used) / 1_073_741_824)
+    }
+
+    /// What the percentage is, so it isn't read as memory pressure (a different measure, which
+    /// Activity Monitor graphs without a number).
+    private var memoryHelp: String {
+        guard let memory = system.memory else { return "Memory used" }
+        let total = String(format: "%.0f GB", Double(memory.total) / 1_073_741_824)
+        return "Memory Used as Activity Monitor counts it (app + wired + compressed), of \(total) · pressure \(memory.pressure.label.lowercased())"
     }
 
     private var gpuMemory: String {

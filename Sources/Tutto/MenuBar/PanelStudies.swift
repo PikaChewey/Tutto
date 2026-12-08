@@ -69,8 +69,7 @@ enum StudyData {
     @MainActor static func glance(_ model: AppModel) -> Glance {
         guard let system = model.system else { return Glance("Tutto", nil) }
         return Glance.make(battery: system.battery, cpu: system.cpu.total, memoryPressure: system.memory?.pressure,
-                           hottest: model.sensors?.summary?.hottest, heatPressure: HeatPressure.now,
-                           diskFree: system.rootVolume?.available, diskUsed: system.rootVolume?.usedFraction)
+                           hottest: model.sensors?.summary?.hottest, heatPressure: HeatPressure.now, disk: system.rootVolume)
     }
 
     struct Vital: Identifiable {

@@ -34,7 +34,9 @@ public struct BatteryInfo: Equatable, Sendable {
     public var voltage: Double?
     /// Amps; negative while discharging.
     public var amperage: Double?
-    /// Watts the whole Mac is drawing right now (from the power telemetry), if reported.
+    /// The power telemetry's `SystemLoad`, watts. Right on battery and on power when not charging;
+    /// while charging it adds the charge instead of taking it away (84 W from a 68 W adapter while
+    /// the Mac used 22 W, 2026-12-08), so `powerDraw` doesn't use it then.
     public var systemPower: Double?
     /// Watts coming from the adapter, if plugged in.
     public var adapterInput: Double?
@@ -61,20 +63,34 @@ public struct BatteryInfo: Equatable, Sendable {
     /// `healthPercent` as a fraction.
     public var health: Double { Double(healthPercent) / 100 }
 
-    /// Watts into (positive) or out of (negative) the battery, from the power telemetry when
-    /// reported (consistent with `systemPower`), else voltage × current.
+    /// Watts into (positive) or out of (negative) the battery: the pack's own voltage × current.
+    /// The telemetry's `BatteryPower` only when those aren't reported: while charging it read
+    /// −16 W as the pack took +54 W.
     public var batteryPower: Double? {
-        if let telemetryBatteryPower { return telemetryBatteryPower }
-        guard let voltage, let amperage else { return nil }
-        return voltage * amperage
+        if let voltage, let amperage { return voltage * amperage }
+        return telemetryBatteryPower
     }
 
     public var telemetryBatteryPower: Double?
 
-    /// The single number most people mean by "power": what the Mac is using.
+    /// Watts the Mac's own system-power sensor (SMC `PSTR`) reads. It matched the adapter's input on
+    /// power without charging (10.41 W against 10.44 W) and gave 15–25 W while charging, where
+    /// adapter in − into the battery gave 12–25 W. Just unplugged, it read 4.7 W while the gauge
+    /// still reported 0 A and a SystemLoad of 0.
+    public var measuredSystemPower: Double? = nil
+
+    /// The single number most people mean by "power": what the Mac is using. The system-power
+    /// sensor when it reads; else on power what comes in less what goes into the battery, and on
+    /// battery what the battery gives. A gauge reading 0 A isn't a 0 W drain, so that gives nil.
     public var powerDraw: Double? {
+        if let measuredSystemPower, measuredSystemPower > 0 { return measuredSystemPower }
+        if isPluggedIn {
+            if let adapterInput, let voltage, let amperage { return max(adapterInput - voltage * amperage, 0) }
+            if !isCharging, let systemPower, systemPower > 0 { return systemPower }
+            return nil
+        }
         if let systemPower, systemPower > 0 { return systemPower }
-        if let batteryPower, !isPluggedIn { return abs(batteryPower) }
+        if let batteryPower, batteryPower != 0 { return abs(batteryPower) }
         return nil
     }
 
@@ -96,6 +112,9 @@ public enum BatteryReader {
               let dict = properties?.takeRetainedValue() as? [String: Any] else { return nil }
         var info = parse(dict)
         addPowerSourceDetails(to: &info)
+        if let watts = SMCDevice.shared.readDouble("PSTR"), watts > 0, watts < 500 {
+            info.measuredSystemPower = watts
+        }
         if let report = BatteryHealthCache.shared.value(for: info.serial) {
             info.reportedHealth = report.maximumCapacity
             if let condition = report.condition { info.condition = condition }
