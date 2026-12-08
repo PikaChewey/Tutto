@@ -1,0 +1,17 @@
+{
+  "name": "tutto-site",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 4521 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4522 --strictPort",
+    "test:drive": "node tests/drive.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.56.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.1.0"
+  }
+}

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tutto — every Mac utility you use, in one menu bar app</title>
+  <meta name="claude:search" content="The landing page for Tutto, a free, open-source Mac menu bar app with seventeen everyday tools. It has a working model of a Mac where you open Tutto's panel, switch windows, move along a scrolling window strip, paste from clipboard history and capture a screenshot, with a checklist of things to try. Dark, glassy macOS look. Also an install guide and FAQ.">
+  <meta name="description" content="Tutto is a free, open-source Mac menu bar app: battery and system load, your AI coding agents, clipboard history, a ⌘Tab for every window, a scrolling window strip, screenshots, per-app volume and more. 14 MB, about 20 MB of memory.">
+  <meta name="theme-color" content="#0b0b0c">
+  <meta property="og:title" content="Tutto — every Mac utility you use, in one menu bar app">
+  <meta property="og:description" content="Seventeen everyday Mac tools in one native app. Free and open source. Try it on the page.">
+  <meta property="og:image" content="og.png">
+  <link rel="icon" href="icon.png">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="#top"><img src="icon-64.webp" alt="" width="26" height="26">Tutto</a>
+      <nav aria-label="Page">
+        <a href="#try">Try it</a><a href="#tour">Tools</a><a href="#light">Light</a><a href="#install">Install</a><a href="#faq">FAQ</a>
+        <a class="gh btn ghost small" href="https://github.com/PikaChewey/Tutto"><span class="ghi"></span>GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="wrap">
+        <img class="mark" src="icon-256.webp" alt="Tutto's icon: three white sliders on black" width="72" height="72">
+        <h1>Every Mac utility you use, in one menu bar app.</h1>
+        <p class="lede">Battery and system load, your AI coding agents, clipboard history, a ⌘Tab for every window, screenshots, per-app volume and more. Seventeen tools, one native app, free and open source.</p>
+        <div class="ctas">
+          <a class="btn primary" href="https://github.com/PikaChewey/Tutto"><span class="ghi"></span>Get it on GitHub</a>
+          <a class="btn ghost" href="#try">Try it on this page</a>
+        </div>
+        <div class="facts">macOS 14 or later · Apple silicon · 14 MB · MIT licence</div>
+      </div>
+    </section>
+
+    <section class="try" id="try" aria-label="Try Tutto on a model Mac">
+      <div class="wrap">
+        <div class="stage">
+          <div>
+            <div class="mac"><div class="screen" id="screen"></div></div>
+            <div class="keys" id="keys" aria-label="Keys for the model"></div>
+            <p class="keynote">A working model of Tutto, not a video. Point at the screen and press <span class="kbd">Tab</span> <span class="kbd">←</span> <span class="kbd">→</span> <span class="kbd">R</span> <span class="kbd">V</span> <span class="kbd">S</span>, or tap the keys above. In Tutto they're ⌘Tab, ⌃⌥← →, ⌃⌥R, ⌃⇧V and ⇧⌘1.</p>
+          </div>
+          <aside class="checklist" aria-label="Things to try">
+            <h2 class="cl-h">Things to try <span id="count">0 of 8</span></h2>
+            <ol id="todo"></ol>
+            <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section id="tour">
+      <div class="wrap">
+        <div class="kicker">What's inside</div>
+        <h2>The tools you open every day, without six apps running.</h2>
+        <p class="sub">Each one can be switched off, and a tool that's off costs nothing. Every number in the panel comes from a measurement.</p>
+        <div class="tour">
+          <div class="tile wide">
+            <div>
+              <h3>A panel that answers first, then explains.</h3>
+              <p>How the Mac is doing in plain words, the battery's watts and health, six readings, your agents, and the controls you reach for. It never grows past the screen.</p>
+              <button class="try-link" data-try="panel">Open it on the model</button>
+            </div>
+            <img src="panel.webp" srcset="panel-1x.webp 320w, panel.webp 640w" sizes="320px" alt="Tutto's real menu bar panel, captured from the app" width="320" height="838" loading="lazy" decoding="async">
+          </div>
+          <div class="tile">
+            <h3>Your agents, at a glance.</h3>
+            <p>Which Claude Code or Codex session is waiting on you, which are working, chats you haven't read, dev servers left running, and each plan's usage as Claude and Codex count it.</p>
+            <button class="try-link" data-try="panel">See the Agents card</button>
+          </div>
+          <div class="tile">
+            <h3>⌘Tab for every window.</h3>
+            <p>Three browser windows are three cards, on any Space or in full screen, each with a picture. A quick tap goes back to the last window.</p>
+            <button class="try-link" data-try="switcher">Try the switcher</button>
+          </div>
+          <div class="tile">
+            <h3>Windows on one strip that scrolls.</h3>
+            <p>Every window side by side at full height; nothing overlaps and opening one never shrinks the rest. ⌃⌥← → moves along, ⌃⌥R cycles a width.</p>
+            <button class="try-link" data-try="strip">Move along the strip</button>
+          </div>
+          <div class="tile">
+            <h3>Screenshots that end up where you need them.</h3>
+            <p>An area straight to the clipboard, or into an editor to mark up, crop and copy text out of. Scrolling captures and screen recording too.</p>
+            <button class="try-link" data-try="capture">Capture an area</button>
+          </div>
+          <div class="tile">
+            <h3>Mute one app, not the Mac.</h3>
+            <p>Click an app in the Sound chip and it goes quiet at the speakers while the rest keeps playing. Levels go up to 300 % for a quiet call.</p>
+            <button class="try-link" data-try="mute">Mute an app</button>
+          </div>
+          <div class="tile">
+            <h3>Clipboard history that pastes where you were.</h3>
+            <p>Search everything you copied, pin what you keep, paste as plain text anywhere. Copies a password manager marks as concealed are never kept.</p>
+            <button class="try-link" data-try="clipboard">Paste from history</button>
+          </div>
+        </div>
+        <p class="compare">Also inside: stay awake with the lid closed, an auto clicker, fan control, a charge limit, compress and convert files, clean-up, archives, Trackpad Corner, a word counter.</p>
+      </div>
+    </section>
+
+    <section id="light">
+      <div class="wrap">
+        <div class="kicker">Light on your Mac</div>
+        <h2>Seventeen tools, about the cost of none.</h2>
+        <p class="sub">Measured on a MacBook Pro with every tool on, from <a href="https://github.com/PikaChewey/Tutto/blob/main/docs/PERFORMANCE.md">docs/PERFORMANCE.md</a>.</p>
+        <div class="stats">
+          <div class="stat"><b>0.011 %</b><span>CPU while idle</span><small>90 s, panel closed</small></div>
+          <div class="stat"><b>17–21 MB</b><span>memory at launch</span><small>about 65 MB once every tool has been used</small></div>
+          <div class="stat"><b>0.05 /s</b><span>idle wake-ups</span><small>nothing runs while you're not looking</small></div>
+          <div class="stat"><b>60–121 ms</b><span>shortcut to overlay</span><small>screenshot keys, live runs</small></div>
+        </div>
+        <p class="compare">Three single-purpose apps it replaces, measured idle on the same Mac: 1.78 % CPU and 396 MB together.</p>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="wrap install">
+        <div>
+          <div class="kicker">Install</div>
+          <h2>Build it in a minute.</h2>
+          <p class="sub">There's no download yet: Tutto builds from source with Xcode 26 on macOS 14 or later.</p>
+          <ol class="steps" style="margin-top:22px">
+            <li>Clone the repo and run the build script. It signs the app and puts it in Applications.</li>
+            <li>Sign it with a free Apple Development identity (Xcode › Settings › Accounts) so macOS keeps your permissions across builds.</li>
+            <li>Open Tutto from Spotlight; the welcome window walks through the two permissions it needs.</li>
+          </ol>
+        </div>
+        <div class="code" id="code"><span class="p">$ </span>git clone https://github.com/PikaChewey/Tutto.git
+<span class="p">$ </span>cd Tutto
+<span class="p">$ </span>scripts/build.sh --install<button class="btn ghost small copy" id="copy" type="button">Copy</button></div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="wrap faq">
+        <div class="kicker">FAQ</div>
+        <h2>Before you ask.</h2>
+        <details><summary>Does anything leave my Mac?</summary><p>No analytics, nothing about you. Tutto goes online for two things only: Claude's usage numbers in Agents (only while that card shows, with Claude Code's own sign-in, to Anthropic), and Stay Awake's optional hotspot fallback.</p></details>
+        <details><summary>Which permissions does it need?</summary><p>Accessibility for the window switcher, the strip and Trackpad Corner, and Screen Recording for screenshots. The rest (per-app sound, the microphone in a recording, Full Disk Access for Clean Up) are asked for only when you use them.</p></details>
+        <details><summary>Can I turn tools off?</summary><p>Every one. A tool that's off starts no timers, taps or hot keys. The scrolling strip waits on its own page until you turn it on.</p></details>
+        <details><summary>Does it replace ⌘Tab?</summary><p>While Tutto runs, ⌘Tab shows a card for every window. If Tutto quits, macOS's own switcher is back at once; nothing in the system is switched off.</p></details>
+        <details><summary>Why is there no download?</summary><p>Shipping a ready-made app needs Apple's paid signing and notarization. Until then it builds from source in about a minute, and the README covers signing.</p></details>
+        <details><summary>Which Macs?</summary><p>macOS 14 or later on Apple silicon. Screen recording needs macOS 15, per-app volume 14.2, and the Liquid Glass look macOS 26.</p></details>
+      </div>
+    </section>
+
+    <section class="end">
+      <div class="wrap">
+        <h2>One app instead of six.</h2>
+        <p class="sub" style="margin:0 auto 26px">Free, open source and MIT licensed.</p>
+        <a class="btn primary" href="https://github.com/PikaChewey/Tutto"><span class="ghi"></span>Get it on GitHub</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap"><span>Tutto · MIT licence</span><span>The model on this page is drawn in HTML; its numbers and agent sessions are made up.</span><a href="https://github.com/PikaChewey/Tutto">Source on GitHub</a></div>
+  </footer>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

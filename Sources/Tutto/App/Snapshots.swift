@@ -239,6 +239,9 @@ enum Snapshots {
             image.imageScaling = .scaleAxesIndependently
             under.contentView = image
             under.level = .floating
+            // On every Space, a full-screen one too: on the desktop's Space alone it stayed behind a
+            // full-screen app, and the capture took that app instead.
+            under.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             under.isReleasedWhenClosed = false
             under.ignoresMouseEvents = true
             under.orderFrontRegardless()

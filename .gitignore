@@ -6,3 +6,7 @@ dist/
 xcuserdata/
 .swiftpm/
 .claude/
+site/node_modules/
+site/dist/
+site/.impeccable/
+site/src/.impeccable/
