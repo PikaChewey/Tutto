@@ -12,7 +12,9 @@
 //  - Codex keeps a read receipt per thread in ~/.codex/state_5.sqlite: `first_unread_turn` is
 //    set when a turn lands that you haven't seen, and cleared when you open the thread.
 //
-//  Opening the chat in its app marks it read there, which these files then say.
+//  Opening the chat in its app marks it read there, which these files then say. Neither app can be
+//  told from outside it that a chat was read, so marking one read in Tutto hides it here only (see
+//  `AgentsModule.markRead`).
 //
 
 import Foundation
@@ -65,6 +67,16 @@ public struct UnreadChat: Identifiable, Equatable, Sendable {
         case let at as NSNumber: return self.at.timeIntervalSince1970 <= at.doubleValue && !state.hasSuffix("|marked")
         default: return false
         }
+    }
+
+    /// The Unread section's one plain line: which apps among these chats keep their own dots.
+    /// Neither app can be told from outside that a chat was read (see `AgentsModule.markRead`), so
+    /// marking one read here hides it in Tutto only.
+    public static func ownDotsNote(_ chats: [UnreadChat]) -> String? {
+        let apps = AgentTool.allCases.filter { tool in chats.contains { $0.tool == tool } }.map(\.name)
+        guard let first = apps.first else { return nil }
+        let who = apps.count == 1 ? "\(first) keeps its own dots" : "\(apps.joined(separator: " and ")) keep their own dots"
+        return who + ": marking a chat read hides it here only."
     }
 
     /// Newest first.
@@ -165,14 +177,44 @@ enum JSONHead {
 
 public enum CodexUnread {
     /// Unread, unarchived threads from Codex's state database, newest first.
+    ///
+    /// Read-only first. Codex closes its connections when it's idle, and its SQLite then deletes the
+    /// database's -wal and -shm files, which a read-only connection can't make again (it can't
+    /// open). Then the read goes through an ordinary connection told to change nothing, the way any
+    /// of Codex's own processes opens it.
     public static func chats(database path: String, names: [String: String] = [:], limit: Int = 50) -> [UnreadChat]? {
+        for flags in [SQLITE_OPEN_READONLY, SQLITE_OPEN_READWRITE] {
+            switch read(path, flags: flags | SQLITE_OPEN_NOMUTEX, names: names, limit: limit) {
+            case .read(let chats): return chats
+            case .cantOpen: continue
+            case .failed: return nil
+            }
+        }
+        return nil
+    }
+
+    private enum Outcome {
+        case read([UnreadChat])
+        case cantOpen
+        case failed
+    }
+
+    private static func read(_ path: String, flags: Int32, names: [String: String], limit: Int) -> Outcome {
         var db: OpaquePointer?
-        guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX, nil) == SQLITE_OK, let db else {
+        guard sqlite3_open_v2(path, &db, flags, nil) == SQLITE_OK, let db else {
+            let code = db.map { sqlite3_errcode($0) } ?? SQLITE_CANTOPEN
             sqlite3_close(db)
-            return nil
+            return code & 0xFF == SQLITE_CANTOPEN ? .cantOpen : .failed
         }
         defer { sqlite3_close(db) }
         sqlite3_busy_timeout(db, 200)
+        if flags & SQLITE_OPEN_READWRITE != 0 {
+            guard sqlite3_exec(db, "PRAGMA query_only = 1", nil, nil, nil) == SQLITE_OK else { return .failed }
+            // The Mac's SQLite keeps an empty -wal after the last connection closes; Codex's removes
+            // it, along with the -shm. Leave the folder as Codex left it.
+            var keep: Int32 = 0
+            sqlite3_file_control(db, "main", SQLITE_FCNTL_PERSIST_WAL, &keep)
+        }
         let sql = """
             SELECT t.id, COALESCE(t.name, ''), t.title, t.cwd, COALESCE(t.updated_at_ms, t.updated_at * 1000),
                    r.first_unread_turn, r.revision
@@ -181,7 +223,9 @@ public enum CodexUnread {
             ORDER BY 5 DESC LIMIT \(limit)
             """
         var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return nil }
+        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
+            return sqlite3_errcode(db) & 0xFF == SQLITE_CANTOPEN ? .cantOpen : .failed
+        }
         defer { sqlite3_finalize(statement) }
         func text(_ i: Int32) -> String { sqlite3_column_text(statement, i).map { String(cString: $0) } ?? "" }
         var chats: [UnreadChat] = []
@@ -193,7 +237,7 @@ public enum CodexUnread {
                                     folder: text(3), at: Date(timeIntervalSince1970: sqlite3_column_double(statement, 4) / 1000),
                                     state: "\(text(5))|\(text(6))"))
         }
-        return chats
+        return .read(chats)
     }
 }
 

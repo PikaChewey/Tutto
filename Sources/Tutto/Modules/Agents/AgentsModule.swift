@@ -614,7 +614,13 @@ final class AgentsModule: ModuleController {
     }
 
     /// Marks chats read in Tutto: they leave the card and the page until a new turn lands in them.
-    /// Their apps keep their own dots (Tutto only reads the apps' files, never writes them).
+    /// Their apps keep their own dots, because neither takes a read mark from outside it:
+    /// - Claude's unread list lives in the storage of the web page its window shows, and the app has
+    ///   no way in that doesn't navigate its window (its `claude://` links open the chat in front).
+    /// - Codex's app-server has `thread/readState/update`, but the running app hears changes only
+    ///   from its own app-server, which nothing else can reach. A read written by another one lands
+    ///   in the database and the app's sidebar keeps the dot.
+    /// So the Unread section says which apps keep their own (`UnreadChat.ownDotsNote`).
     func markRead(_ chats: [UnreadChat]) {
         guard !chats.isEmpty else { return }
         for chat in chats { readMarks[chat.id] = chat.state }

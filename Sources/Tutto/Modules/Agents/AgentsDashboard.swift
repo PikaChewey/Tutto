@@ -100,7 +100,8 @@ struct AgentsDashboard: View {
             DashSection("Unread", count: chats.count, accent: true,
                         trailing: AnyView(Button("Mark All as Read") { withAnimation(Motion.snappy) { agents.markAllRead() } }
                             .buttonStyle(OutlineButtonStyle(compact: true))
-                            .help("Clears them from Tutto. Claude and Codex keep their own dots until you open the chats there."))) {
+                            .help("Clears them from Tutto. Claude and Codex keep their own dots until you open the chats there.")),
+                        note: UnreadChat.ownDotsNote(chats)) {
                 ForEach(Array(chats.enumerated()), id: \.element.id) { index, chat in
                     if index > 0 { Hairline().opacity(0.5).padding(.leading, 40) }
                     DashUnreadRow(agents: agents, chat: chat)
@@ -167,13 +168,17 @@ private struct DashSection<Content: View>: View {
     var count: Int?
     var accent = false
     var trailing: AnyView?
+    /// One plain line under the card.
+    var note: String?
     @ViewBuilder var content: Content
 
-    init(_ title: String, count: Int? = nil, accent: Bool = false, trailing: AnyView? = nil, @ViewBuilder content: () -> Content) {
+    init(_ title: String, count: Int? = nil, accent: Bool = false, trailing: AnyView? = nil, note: String? = nil,
+         @ViewBuilder content: () -> Content) {
         self.title = title
         self.count = count
         self.accent = accent
         self.trailing = trailing
+        self.note = note
         self.content = content()
     }
 
@@ -193,6 +198,12 @@ private struct DashSection<Content: View>: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 4)
                 .background(CardSurface(radius: 12))
+            if let note {
+                Text(note)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Color.ink3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }

@@ -208,4 +208,51 @@ final class UnreadChatsTests: XCTestCase {
         XCTAssertEqual(chats[0].state, "u2|r", "its read receipt, so marking it unread in Codex shows it again")
         XCTAssertNil(CodexUnread.chats(database: "/nonexistent/state.sqlite"))
     }
+
+    /// A WAL database with no connection open: the last one to close removed the -wal and -shm
+    /// files, which a read-only connection can't make again. Codex closes its connections when idle.
+    func testCodexReadsAnIdleDatabaseWithoutItsWALFiles() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("state-\(UUID().uuidString).sqlite").path
+        defer { for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + end) } }
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(path, &db), SQLITE_OK)
+        let setup = """
+            PRAGMA journal_mode=WAL;
+            CREATE TABLE threads (id TEXT PRIMARY KEY, title TEXT NOT NULL, cwd TEXT NOT NULL, updated_at INTEGER NOT NULL,
+                                  updated_at_ms INTEGER, archived INTEGER NOT NULL DEFAULT 0, name TEXT);
+            CREATE TABLE thread_read_receipts (thread_id TEXT PRIMARY KEY NOT NULL, first_unread_turn TEXT, revision TEXT NOT NULL,
+                                               last_published_turn TEXT);
+            INSERT INTO threads VALUES ('t1', 'Fix the build', '/p/site', 100, 100000, 0, NULL);
+            INSERT INTO threads VALUES ('t2', 'Marked unread', '/p/site', 200, 200000, 0, NULL);
+            INSERT INTO thread_read_receipts VALUES ('t1', 'u1', 'r1', 'u1'), ('t2', '', 'r2', 'u2');
+            """
+        XCTAssertEqual(sqlite3_exec(db, setup, nil, nil, nil), SQLITE_OK)
+        XCTAssertEqual(sqlite3_close(db), SQLITE_OK)
+        // The Mac's SQLite keeps an emptied -wal on close; Codex's own SQLite deletes both files.
+        let wal = (try? FileManager.default.attributesOfItem(atPath: path + "-wal")[.size] as? Int) ?? 0
+        XCTAssertEqual(wal, 0, "closing checkpointed everything into the database")
+        for end in ["-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + end) }
+        let before = try Data(contentsOf: URL(fileURLWithPath: path))
+
+        let chats = try XCTUnwrap(CodexUnread.chats(database: path), "an idle database still reads")
+        XCTAssertEqual(chats.map(\.chatID), ["t2", "t1"], "Mark as Unread from the start is stored as an empty turn, and counts")
+        XCTAssertEqual(chats[0].state, "|r2")
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: path)), before, "reading leaves the database as it was")
+        for end in ["-wal", "-shm"] {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: path + end), "and its folder as Codex left it: no \(end)")
+        }
+    }
+
+    // MARK: What the page says
+
+    /// Neither app can be told a chat was read (see `AgentsModule.markRead`), so the Unread section
+    /// says which apps keep their own dots.
+    func testOwnDotsNoteNamesTheAppsListed() {
+        let claude = UnreadChat(tool: .claude, chatID: "local_a", title: "a", at: Date())
+        let codex = UnreadChat(tool: .codex, chatID: "t", title: "b", at: Date())
+        XCTAssertNil(UnreadChat.ownDotsNote([]))
+        XCTAssertEqual(UnreadChat.ownDotsNote([claude]), "Claude keeps its own dots: marking a chat read hides it here only.")
+        XCTAssertEqual(UnreadChat.ownDotsNote([codex, codex]), "Codex keeps its own dots: marking a chat read hides it here only.")
+        XCTAssertEqual(UnreadChat.ownDotsNote([codex, claude]), "Claude and Codex keep their own dots: marking a chat read hides it here only.")
+    }
 }

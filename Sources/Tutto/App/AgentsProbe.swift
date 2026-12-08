@@ -54,6 +54,7 @@ enum AgentsProbe {
         }
         if args.contains("--mark-all-read") {
             let before = agents.unread.count
+            print("note:", UnreadChat.ownDotsNote(agents.unread) ?? "-")
             agents.markAllRead()
             print("mark all read:", before, "->", agents.unread.count)
         }
