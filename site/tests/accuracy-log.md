@@ -75,3 +75,43 @@ controls row and switcher. Its tells, which round 2 fixes:
 - Dock: the real rim, dividers and running dots pick up the wallpaper's blue; the model's are grey.
 - Menu bar: a thin light line down the model's far left edge; its menu titles sit ~1 pt high.
 - Clipboard: the real ages are semibold with equal-width digits; the model's are thinner.
+
+## Round 2
+
+| surface | kind | SSIM | target | ΔE2000 | edge pt | tiles missed | pass |
+|---|---|---|---|---|---|---|---|
+| menubar | macos | 0.964 | 0.90 | 0.83 | 1.0 | 2/29 | yes |
+| dock | macos | 0.985 | 0.90 | 0.61 | 1.1 | 0/124 | yes |
+| finder | macos | 0.988 | 0.90 | 0.59 | 2.0 | 1/398 | yes |
+| safari | macos | 0.981 | 0.90 | 0.51 | 2.0 | 0/394 | yes |
+| settings | macos | 0.969 | 0.90 | 1.08 | 2.0 | 0/425 | yes |
+| textedit | macos | 0.996 | 0.90 | 0.21 | 0.5 | 0/154 | yes |
+| terminal | macos | 0.987 | 0.90 | 0.93 | 1.0 | 2/215 | yes |
+| menu | macos | 0.955 | 0.90 | 2.03 | 0.5 | 0/83 | yes |
+| switcher | tutto | 0.972 | 0.92 | 0.44 | 1.1 | 0/296 | yes |
+| clipboard | tutto | 0.971 | 0.92 | 0.47 | 2.0 | 0/313 | yes |
+| panel-top | tutto | 0.923 | 0.92 | 2.52 | 1.1 | 0/105 | yes |
+| readings | tutto | 0.923 | 0.92 | 2.01 | 1.6 | 0/74 | yes |
+| agents | tutto | 0.921 | 0.92 | 2.88 | 1.5 | 0/151 | yes |
+| controls | tutto | 0.920 | 0.92 | 2.17 | 1.6 | 0/41 | yes |
+
+Mean SSIM 0.9611 over 14 surfaces; 14 of 14 pass.
+
+Blind test, round 2 (9 pairs, seed 202, Notes has no reference): the judge picked the real one in 6 of 9.
+Right on Finder sidebar, Dock, menu bar (medium confidence), window chrome, controls row (medium) and
+Agents card; wrong on panel top, switcher and clipboard. All but two calls were low confidence. Its
+tells, which round 3 fixes:
+- Menu bar: the real clock puts a narrow no-break space before "AM", uses equal-width digits, and sits
+  ~1.5 pt closer to the date.
+- Controls row: the real "Compress" label is shrunk to fit its tile, as SwiftUI does, leaving ~2 pt
+  either side; the model's runs edge to edge. The real tiles are 51.5 pt wide at a 61.5 pt pitch.
+- Dock: the model's wallpaper shows compression blocks; its badges are flat where the real ones shade.
+- Window chrome: the model's title is now heavier and ~2 pt wider than the real one.
+- Agents card: the model's time column is ~1.5 pt wider, and its bars end 1 pt past the text column.
+- Finder sidebar: the real rim's bottom edge and corners take more of the wallpaper's blue.
+
+Also this round: the hero's screen was 16:10 while the model is 1512 × 982, which clipped the Dock;
+the screen now has the model's ratio, and the windows open clear of the "Things to try" widget.
+Finder's Applications grid has a pictogram per app (drawn here), and Notes' ticks have checkmarks.
+A fresh judge compared the hero Mac with Nagomi's at the same height: "Verdict: mac-2 is more real
+than mac-1" (mac-2 is this model; it scored 6/10 against Nagomi's 3/10).

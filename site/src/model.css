@@ -319,7 +319,7 @@ body.panel-only .solo { position: relative; width: 320px; }
 
 /* Glass fitted to the real panel (tests/tools/fit-panel-glass.py): the frame is the wallpaper blurred
    and lifted, with no extra saturation; the capsules and cards are tints over it (fit-cards). */
-.os .panel { background: rgba(255,255,255,.17); backdrop-filter: blur(20px) brightness(1.11); -webkit-backdrop-filter: blur(20px) brightness(1.11); }
+.os .panel { background: rgba(255,255,255,.17); backdrop-filter: blur(6px) brightness(1.11); -webkit-backdrop-filter: blur(6px) brightness(1.11); }
 .os .p-head.cap { background: rgba(23,25,30,.70); }
 .os .p-tools.cap { background: rgba(32,37,49,.83); }
 .os .p-batt { background: rgba(33,39,57,.82); }
@@ -365,3 +365,21 @@ body.panel-only .solo { position: relative; width: 320px; }
 .os .arow .a, .os .aline { color: rgba(255,255,255,.66); }
 .os .p-tools svg, .os .p-head > span:first-child svg { color: var(--ink); }
 .os .arow .t { position: relative; left: -.25px; }
+/* Liquid Glass's rim: lit from the top left, so neutral white along the top and blue lower down, darker
+   on the right side mid-way (fitted to the real panel's rim, left and right halves). The frame blurs
+   little: the wallpaper's light streaks stay visible through it, as on the real one. */
+.os .panel { box-shadow: inset 0 -6px 8px -4px rgba(255,255,255,.06); }
+.os .panel::before, .os .panel::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
+  -webkit-mask: var(--side), linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: source-in, xor;
+  mask: var(--side), linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: intersect, exclude; }
+.os .panel::after { --side: linear-gradient(90deg, #000 49.5%, transparent 50.5%);
+  background: linear-gradient(rgb(208,211,220), rgb(207,210,219) 7.3%, rgb(181,189,212) 19.3%, rgb(141,159,214) 37.3%, rgb(125,164,235) 55.2%, rgb(122,150,221) 73.2%, rgb(147,193,245) 91.2%, rgb(141,176,226)); }
+.os .panel::before { --side: linear-gradient(90deg, transparent 49.5%, #000 50.5%);
+  background: linear-gradient(rgb(208,211,220), rgb(172,179,197) 7.3%, rgb(148,160,203) 19.3%, rgb(95,110,160) 37.3%, rgb(115,138,198) 55.2%, rgb(128,149,200) 73.2%, rgb(139,165,216) 91.2%, rgb(141,172,228)); }
+/* "Show": its 1 pt ring is lit from the top and all but gone along the bottom, as on the real one */
+.os .p-batt .bt button { box-shadow: none; position: relative; }
+.os .p-batt .bt button::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(rgba(255,255,255,.25), rgba(255,255,255,.04) 55%, rgba(255,255,255,.05));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.os .aline .stop { font-weight: 500; } /* the real "Stop" is lighter than 600 */
+.os .chip { letter-spacing: -.15px; font-weight: 620; } /* the tile labels run a hair tighter and heavier than Chrome's 600 */

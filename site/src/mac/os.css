@@ -20,7 +20,7 @@
 /* ---------- Menu bar: clear over the wallpaper ---------- */
 .mb { position: absolute; left: 0; right: 0; top: 0; height: 33px; z-index: 900; font-size: 13px; color: #fff; }
 .mb .apple { position: absolute; left: 20.5px; top: 9px; width: 13px; height: 15px; }
-.mb .m { position: absolute; top: -1px; margin-left: -1px; height: 33px; line-height: 33px; white-space: nowrap; }
+.mb .m { position: absolute; top: 0; margin-left: -1px; height: 33px; line-height: 33px; white-space: nowrap; }
 .mb .m.app { font-weight: 700; }
 .mb .m::before { content: ""; position: absolute; inset: 5px -10px 5px -10.5px; border-radius: 8px; background: rgba(255,255,255,.22); opacity: 0; }
 .mb .m.on::before { opacity: 1; }
@@ -320,3 +320,23 @@
 .app-files .side a .sg svg { width: 22.5px; height: 22.5px; }
 /* Settings icon tiles: a faint .5 pt rim with a softer ring inside it (profiled on the real window) */
 .sico { box-shadow: inset 0 0 0 .5px rgba(255,255,255,.23), inset 0 0 0 1px rgba(255,255,255,.04); }
+/* Finder's sidebar: its outline is grey along the top and picks up the wallpaper's blue toward the bottom
+   (fitted to the real window); 0.5 pt wider; Favorites' heading and the Locations rows 1 pt higher */
+.os .app-files .side { width: 211.5px; box-shadow: inset 0 0 0 1px rgb(40,46,60), inset 0 -1px 0 rgb(70,92,140); }
+.os .app-files .side::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: .5px; pointer-events: none; z-index: 6;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  background: linear-gradient(rgb(47,52,67), rgb(47,52,69) 30%, rgb(47,55,73) 50%, rgb(46,58,88) 70%, rgb(45,63,104) 88%, rgb(62,80,118) 97%, rgb(72,90,128)); }
+.os .app-files .side h6:first-of-type { padding-bottom: 3px; }
+.os .app-files .side h6:nth-of-type(2) { height: 31.5px; }
+.os .app-files .side { background: linear-gradient(90deg, rgba(5,15,50,.18), rgba(5,15,50,0) 70%), linear-gradient(180deg, rgb(23,24,28), rgb(24,25,28) 10%, rgb(27,27,29) 37%, rgb(28,29,32) 60%, rgb(27,31,40) 82%, rgb(28,33,48) 95%, rgb(28,33,50)); }
+/* The traffic lights' rim: one device pixel of a deeper shade (sampled on the real window) */
+.mw.front .tl b:nth-child(1), .mw .tl:hover b:nth-child(1) { box-shadow: inset 0 0 0 .5px rgb(241,0,26); }
+.mw.front .tl b:nth-child(2), .mw .tl:hover b:nth-child(2) { box-shadow: inset 0 0 0 .5px rgb(239,173,0); }
+.mw.front .tl b:nth-child(3), .mw .tl:hover b:nth-child(3) { box-shadow: inset 0 0 0 .5px rgb(0,172,0); }
+.os [data-w="doc"] .ttl { font-weight: 760; } /* the real title is a heavier bold than Chrome's 700 instance */
+/* The Dock's rim, dividers and running dots take the wallpaper's blue, as the real ones do */
+.os .dock2 { box-shadow: inset 0 0 0 1px rgba(170,200,255,.2), inset 0 0 0 .5px rgba(170,200,255,.1); }
+.os .dock2 .div::after { background: rgba(200,220,255,.4); }
+.os .dock2 .t .dot { background: rgba(178,200,255,.95); }
+/* Notes' ticked items carry a white checkmark in the filled circle */
+.ned .chk li.on::before { background: #e5b100 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3 5 8.6 9.6 3.6' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px no-repeat; }

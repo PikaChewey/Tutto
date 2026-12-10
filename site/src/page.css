@@ -7,12 +7,12 @@
 .h2-cta { display: flex; align-items: center; gap: 14px; flex: none; }
 .h2-cta .facts { margin: 0; }
 .h2-say { width: var(--dw); margin: 8px auto 14px; color: var(--ink3); font-size: 14px; }
-:root { --dw: min(calc(100vw - 48px), calc((100svh - 192px) * 1.6), 1440px); }
+:root { --dw: min(calc(100vw - 48px), calc((100svh - 192px) * 1.54), 1440px); } /* the model is 1512 × 982 */
 
 /* The display: the model's screen in a thin black bezel. */
 .display { width: var(--dw); margin: 0 auto; padding: 9px; border-radius: 22px; background: #050505;
   box-shadow: 0 0 0 1px rgba(255,255,255,.09), 0 0 0 1.5px #000, 0 50px 140px rgba(0,0,0,.55), 0 0 120px rgba(90,110,170,.12); }
-.mac-screen { width: 100%; aspect-ratio: 1440 / 900; border-radius: 13px; overflow: hidden; contain: layout paint; }
+.mac-screen { width: 100%; aspect-ratio: 1512 / 982; border-radius: 13px; overflow: hidden; contain: layout paint; }
 
 /* Phones: Tutto's panel at its own size, by touch. */
 .phone-hero { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 16px; }

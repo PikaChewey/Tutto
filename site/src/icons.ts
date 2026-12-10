@@ -16,13 +16,13 @@ export function glyph(size = 18): string {
 
 export const tool = {
   area: s(`<rect x="3.5" y="5" width="17" height="14" rx="2.5" stroke-dasharray="2.6 2.6"/>`),
-  edit: s(`<path d="M3.5 16.5c2-3 3.5-3 4.2-1.6.8 1.5 2.2 1.4 3.3-.4"/><path d="M13.5 13.5 20 7a1.6 1.6 0 0 0-2.3-2.3L11.2 11.2l-.6 2.9z"/>`),
+  edit: s(`<path d="M3 17c1.2-4.6 4.6-7.8 5.9-6.2 1.2 1.5-2.6 4.6-1.3 5.8 1 .9 2.6-.6 3.6-1.7"/><path d="M13.2 16.4 20.3 9.3a1.6 1.6 0 0 0-2.3-2.3l-7.1 7.1-.8 3.1z"/>`),
   screen: s(`<rect x="4.5" y="5.5" width="15" height="10" rx="1.4"/><path d="M2.5 18.5h19"/>`),
   record: s(`<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.6" fill="currentColor" stroke="none"/>`),
   scroll: s(`<path d="M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M8 19.5h8"/>`),
   clipboard: s(`<rect x="5.5" y="5" width="13" height="16" rx="2.4"/><path d="M9.2 3.5h5.6v3H9.2z"/><path d="M9 11h6M9 14.5h6M9 18h3.5"/>`),
   snap: s(`<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M12 5v14"/>`),
-  words: s(`<path d="M5 6.5h14M5 10.5h14M5 14.5h9M5 18.5h12"/>`),
+  words: s(`<path d="M4 6.5h9.5M16 6.5h4M4 10.5h4.5M11 10.5h9M4 14.5h7.5M14 14.5h6M4 18.5h5.5"/>`),
   clean: s(`<path d="M12 3.5l1.6 4.4L18 9.5l-4.4 1.6L12 15.5l-1.6-4.4L6 9.5l4.4-1.6z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>`),
 };
 

@@ -78,10 +78,41 @@ export const FINDER_APPS: [string, string, string][] = [
   ["Journal", "#b8a0ff", "#7c55f0"], ["Launchpad", "#9fb4ff", "#5f78f0"], ["Mail", "#7cc4ff", "#2f86f6"], ["Maps", "#8be08a", "#2fb24b"], ["Messages", "#7be67f", "#2fc04a"], ["Mission Control", "#e9eaee", "#9aa0aa"],
 ];
 
+/** A circle as a path, for the glyphs below. */
+const ci = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+/** Each app's pictogram, drawn here (no Apple artwork): a path on the 1024 grid, stroked ("s") or filled ("f"). */
+const FINDER_GLYPHS: Record<string, [string, "s" | "f"]> = {
+  "App Store": ["M356 430h312l-26 250H382z M440 430v-34a72 72 0 0 1 144 0v34", "s"],
+  "Apps": [[404, 512, 620].flatMap((y) => [404, 512, 620].map((x) => ci(x, y, 36))).join(""), "f"],
+  "Automator": [ci(512, 512, 92) + Array.from({ length: 8 }, (_, a) => { const t = (a * Math.PI) / 4, c = Math.cos(t), n = Math.sin(t); return `M${(512 + 130 * c).toFixed(0)} ${(512 + 130 * n).toFixed(0)}L${(512 + 176 * c).toFixed(0)} ${(512 + 176 * n).toFixed(0)}`; }).join("") + ci(512, 512, 26), "s"],
+  "Books": ["M512 400c-50-36-110-46-176-40v290c66-6 126 4 176 40c50-36 110-46 176-40V360c-66-6-126 4-176 40zM512 400v290", "s"],
+  "Calculator": ["M430 390v80M390 430h80 M554 430h80 M404 564l52 52M456 564l-52 52 M554 572h80M554 612h80", "s"],
+  "Calendar": ["M360 372h304v300H360z M360 440h304 M420 520h1M492 520h1M564 520h1M420 600h1M492 600h1", "s"],
+  "Chess": [ci(512, 404, 48) + "M468 470h88l42 170H426z M392 668h240", "s"],
+  "Clock": [ci(512, 512, 176) + "M512 512V392M512 512l84 60", "s"],
+  "Contacts": [ci(512, 440, 72) + "M370 690a142 124 0 0 1 284 0", "s"],
+  "Dictionary": ["M384 340h248a20 20 0 0 1 20 20v330H404a20 20 0 0 1-20-20z M384 650a20 20 0 0 1 20-20h248 M470 566l42-122 42 122M486 524h52", "s"],
+  "FaceTime": ["M336 424h224a28 28 0 0 1 28 28v120a28 28 0 0 1-28 28H336a28 28 0 0 1-28-28V452a28 28 0 0 1 28-28z M588 484l124-64v184l-124-64", "s"],
+  "Find My": [ci(512, 512, 176) + ci(512, 512, 96) + ci(512, 512, 18), "s"],
+  "Font Book": ["M352 664l104-304 104 304M390 560h132 " + ci(632, 606, 56) + "M688 550v114", "s"],
+  "Freeform": ["M332 640c44-210 128-210 162-84s118 124 196-110", "s"],
+  "Games": ["M408 436h208c62 0 104 62 116 152s-62 112-104 42l-30-50H426l-30 50c-42 70-116 48-104-42s54-152 116-152z M428 500v64M396 532h64 M600 512h1M644 552h1", "s"],
+  "Home": ["M336 524L512 368l176 156 M384 488v196h256V488 M472 684v-104h80v104", "s"],
+  "Image Capture": ["M352 430h76l30-50h108l30 50h76a20 20 0 0 1 20 20v214a20 20 0 0 1-20 20H352a20 20 0 0 1-20-20V450a20 20 0 0 1 20-20z" + ci(512, 556, 72), "s"],
+  "Image Playground": ["M512 330c20 112 70 162 182 182-112 20-162 70-182 182-20-112-70-162-182-182 112-20 162-70 182-182z", "f"],
+  "Journal": ["M384 336h256v360H384z M436 336v360 M576 336v112l-30-24-30 24V336", "s"],
+  "Launchpad": [[[376, 376], [528, 376], [376, 528], [528, 528]].map(([x, y]) => `M${x + 30} ${y}h60a30 30 0 0 1 30 30v60a30 30 0 0 1-30 30h-60a30 30 0 0 1-30-30v-60a30 30 0 0 1 30-30z`).join(""), "f"],
+  "Mail": ["M336 396h352v240H336z M340 404l172 132 172-132", "s"],
+  "Maps": ["M336 400l112-40 128 40 112-40v280l-112 40-128-40-112 40z M448 360v280M576 400v280", "s"],
+  "Messages": ["M512 360c-100 0-180 64-180 144 0 46 26 86 68 112-6 30-24 56-48 72 50-2 92-20 120-46 14 2 26 4 40 4 100 0 180-64 180-142s-80-144-180-144z", "s"],
+  "Mission Control": ["M328 380h160v112H328zM536 380h160v112H536zM400 540h224v132H400z", "s"],
+};
+
 function appTile(name: string, c1: string, c2: string, k: number) {
-  const glyphsIn = ["M380 380h264v264H380z", "M352 512a160 160 0 1 0 320 0a160 160 0 1 0-320 0", "M512 330l180 300H332z", "M360 360h304M360 512h304M360 664h200"];
+  const [d, mode] = FINDER_GLYPHS[name] ?? [ci(512, 512, 150), "f"];
+  const paint = mode === "f" ? `fill="url(#ft${k})"` : `fill="none" stroke="url(#ft${k})" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"`;
   return `<span class="fic"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><linearGradient id="ft${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>
-    ${ICON_BASE}<path d="${glyphsIn[k % 4]}" fill="url(#ft${k})" stroke="url(#ft${k})" stroke-width="40" stroke-linejoin="round"/>${ICON_RIM}</svg></span><span class="lab${name === "Image Playground" ? " dim" : ""}">${name}</span>`;
+    ${ICON_BASE}<path d="${d}" ${paint} transform="matrix(1.2 0 0 1.2 -102.4 -102.4)"/>${ICON_RIM}</svg></span><span class="lab${name === "Image Playground" ? " dim" : ""}">${name}</span>`;
 }
 
 const side = (rows: [string, string, string?][]) => rows.map(([g, t, extra]) => g === "h" ? `<h6>${t}</h6>` : `<a${t === "Applications" ? ' class="on"' : ""}><span class="sg">${g}</span><span class="st">${t}</span>${extra ? `<span class="sx">${extra}</span>` : ""}</a>`).join("");

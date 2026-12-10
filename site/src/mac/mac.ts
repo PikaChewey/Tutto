@@ -27,10 +27,10 @@ export class Mac {
   root = document.createElement("div");
   panel: Panel;
   private wins: Win[] = [
-    { id: "web", app: "web", title: "PikaChewey/Tutto", x: 300, y: 64, w: 1000, h: 700, state: "open" },
-    { id: "files", app: "files", title: "Applications", x: 386, y: 120, w: 920, h: 436, state: "open" },
-    { id: "notes", app: "notes", title: "Launch checklist", x: 250, y: 300, w: 860, h: 520, state: "open" },
-    { id: "term", app: "term", title: "tmp — zsh — 92×22", x: 760, y: 470, w: 660, h: 330, state: "open" },
+    { id: "web", app: "web", title: "PikaChewey/Tutto", x: 342, y: 64, w: 1000, h: 700, state: "open" },
+    { id: "files", app: "files", title: "Applications", x: 424, y: 120, w: 920, h: 436, state: "open" },
+    { id: "notes", app: "notes", title: "Launch checklist", x: 346, y: 300, w: 860, h: 520, state: "open" },
+    { id: "term", app: "term", title: "tmp — zsh — 92×22", x: 812, y: 470, w: 660, h: 330, state: "open" },
     { id: "doc", app: "text", title: "Launch notes.txt", x: 152, y: 73, w: 656, h: 422, state: "min" },
     { id: "music", app: "music", title: "Music", x: 1080, y: 96, w: 330, h: 300, state: "closed" },
     { id: "settings", app: "settings", title: "General", x: 395, y: 128, w: 723, h: 669, state: "closed" },
@@ -82,7 +82,7 @@ export class Mac {
       <div class="wall"><img alt="" src="${WALLS[0]}.webp" srcset="${WALLS[0]}-1x.webp 1x, ${WALLS[0]}.webp 2x" width="${W}" height="${H}" decoding="async"></div>
       ${fx ? "" : this.widgetHTML()}
       <div class="wins"></div>
-      <div class="mb"><span class="apple" aria-hidden="true"></span><span class="ms"></span>
+      <div class="mb"><span class="apple" aria-hidden="true"></span><span class="mts"></span>
         <span class="r">${statusHTML()}<span class="clock"></span></span>
       </div>
       <div class="dock2" aria-label="Dock"></div>
@@ -153,7 +153,7 @@ export class Mac {
     const front = [...this.order].reverse().find((id) => this.wins.find((w) => w.id === id)?.state === "open");
     this.root.querySelectorAll(".wins > .mw").forEach((el) => el.classList.toggle("front", (el as HTMLElement).dataset.w === front));
     const app = front ? this.wins.find((w) => w.id === front)!.app : SCENES[this.opts.fixture ?? ""]?.front ?? "files";
-    const ms = this.$(".mb .ms");
+    const ms = this.$(".mb .mts");
     if (ms.dataset.app !== app) { ms.dataset.app = app; ms.innerHTML = menuTitlesHTML(app); this.wireMenus(); }
     this.root.querySelectorAll<HTMLElement>(".dock2 .t").forEach((t) => t.classList.toggle("run", this.dockDots ? this.dockDots.includes(+t.dataset.k!) : t.dataset.app === "files" || this.isRunning(t.dataset.app!)));
   }
