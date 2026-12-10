@@ -119,4 +119,5 @@
 /* ---------- Panel placement in the model ---------- */
 .pw { position: absolute; z-index: 1000; top: 39px; transition: opacity .1s ease, translate .1s ease; }
 .pw[hidden] { display: block; opacity: 0; translate: 0 -4px; pointer-events: none; visibility: hidden; }
-.cb li small { font-weight: 500; } /* the real ages render a step heavier than Geist 400 in Chrome */
+.cb li small { font-weight: 500; font-variant-numeric: tabular-nums; } /* Tutto: Geist 10 medium, monospaced digits */
+.cb .pv .meta { padding: 9.5px 16px; row-gap: 3px; } /* fitted: rows 18 pt apart, the divider 2 pt lower */

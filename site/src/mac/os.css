@@ -340,8 +340,10 @@
 .os .dock2 .t .dot { background: rgba(178,200,255,.95); }
 /* Notes' ticked items carry a white checkmark in the filled circle */
 .ned .chk li.on::before { background: #e5b100 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3 5 8.6 9.6 3.6' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px no-repeat; }
-/* The clock: a narrow space before AM/PM, and the date 0.75 pt further from the time (fitted) */
-.mb .clock .nb { display: inline-block; width: 2.85px; }
-.mb .clock .gap { width: 9.75px; }
+/* The clock: equal-width digits, a narrow no-break space before AM/PM (fitted glyph by glyph) */
+.mb .clock { font-variant-numeric: tabular-nums; padding-right: 16.6px; }
+.mb .clock .nb { display: inline-block; width: 1.85px; }
+.mb .clock .gap { width: 7px; }
 .os .dock2 .t .bdg { background: rgb(238,57,47); font-weight: 400; line-height: 25px; box-shadow: 0 .5px 2px rgba(0,0,0,.35); } /* sampled from the real Dock badge */
 .os .app-files .side { box-shadow: inset 0 -.5px 0 rgb(49,77,137), inset 0 -1px 0 rgb(41,56,95), inset 0 0 0 1px rgb(40,46,60); } /* the bottom edge picks up the wallpaper's blue (first shadow paints on top) */
+.os .menu { box-shadow: inset 0 0 0 .5px rgba(120,165,255,.6), inset 0 0 0 1px rgba(120,160,240,.47), 0 0 0 .5px rgba(0,0,0,.85), 0 10px 30px rgba(0,0,0,.35); } /* the rim takes the wallpaper's blue, as the real menu's does */

@@ -385,3 +385,5 @@ body.panel-only .solo { position: relative; width: 320px; }
 .os .chip { height: 49px; font-size: 10.5px; font-weight: 560; letter-spacing: -.1px; } /* Tutto: 10.5 pt medium, 9 pt above and below */
 .os .chip[data-chip="compress"] span { font-size: 9.8px; } /* SwiftUI shrinks "Compress" to fit its tile (minimumScaleFactor .75, 2 pt inset) */
 .os .arow .a { font-size: 11px; font-weight: 430; } /* Tutto: 11 pt regular, monospaced digits */
+.os .pc, .os .cap { box-shadow: inset 0 0 0 .5px rgba(124,166,255,.22), inset 0 0 0 1px rgba(124,166,255,.22); } /* the cards' rim: the outer device pixel is brighter than the inner (fitted) */
+.os .tilep { box-shadow: 0 0 0 1px var(--rim) inset; } /* the reading tiles keep the single rim: the two-pixel one lands 0.5 pt off their column edges */
