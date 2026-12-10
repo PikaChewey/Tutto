@@ -5,7 +5,7 @@
 .hero2 h1 { font-size: clamp(24px, 2.6vw, 34px); line-height: 1.1; letter-spacing: -0.03em; font-weight: 700; margin: 0; }
 .hero2 h1 span { color: var(--ink3); }
 .h2-cta { display: flex; align-items: center; gap: 14px; flex: none; }
-.h2-cta .facts { margin: 0; }
+.h2-cta .facts { margin: 0; max-width: 13.5em; line-height: 1.45; } /* two short lines, so the headline stays on one at 1440 */
 .h2-say { width: var(--dw); margin: 8px auto 14px; color: var(--ink3); font-size: 14px; }
 :root { --dw: min(calc(100vw - 48px), calc((100svh - 192px) * 1.54), 1440px); } /* the model is 1512 × 982 */
 

@@ -171,3 +171,40 @@ switcher, Dock (medium-low) and menu bar; wrong on Finder sidebar, panel top, co
 Agents card and window chrome. Its tells: the real Dock darkens inside its rounded ends and its icons
 cast a soft shadow; in the Agents card and Finder sidebar it took the heavier text for the real one,
 and the model's was the heavier.
+
+## Round 5
+
+| surface | kind | SSIM | target | ΔE2000 | edge pt | tiles missed | pass |
+|---|---|---|---|---|---|---|---|
+| menubar | macos | 0.982 | 0.90 | 0.41 | 0.5 | 2/29 | yes |
+| dock | macos | 0.985 | 0.90 | 0.58 | 1.1 | 0/124 | yes |
+| finder | macos | 0.988 | 0.90 | 0.59 | 2.0 | 1/398 | yes |
+| safari | macos | 0.981 | 0.90 | 0.50 | 2.0 | 0/394 | yes |
+| settings | macos | 0.969 | 0.90 | 1.08 | 2.0 | 0/425 | yes |
+| textedit | macos | 0.997 | 0.90 | 0.20 | 0.5 | 0/154 | yes |
+| terminal | macos | 0.987 | 0.90 | 0.92 | 1.0 | 2/215 | yes |
+| menu | macos | 0.955 | 0.90 | 1.73 | 0.5 | 0/83 | yes |
+| switcher | tutto | 0.972 | 0.92 | 0.44 | 1.1 | 0/296 | yes |
+| clipboard | tutto | 0.981 | 0.92 | 0.37 | 0.7 | 0/313 | yes |
+| panel-top | tutto | 0.929 | 0.92 | 2.49 | 1.1 | 0/105 | yes |
+| readings | tutto | 0.923 | 0.92 | 2.01 | 1.6 | 0/74 | yes |
+| agents | tutto | 0.933 | 0.92 | 2.74 | 1.1 | 0/151 | yes |
+| controls | tutto | 0.934 | 0.92 | 1.99 | 1.5 | 0/41 | yes |
+
+Mean SSIM 0.9654 over 14 surfaces; 14 of 14 pass.
+
+Blind test, round 5 (9 pairs, seed 505): the judge picked the real one in 6 of 9, every pick low
+confidence but the Dock (medium). Right on menu bar, Agents card, clipboard, switcher, Dock and Finder
+sidebar; wrong on window chrome, controls row and panel top. The Dock is the one tell two rounds
+running (rounds 4 and 5, both right): the real rim brightens on the curved ends and the glass bends
+light just inside them; the model's rim is one even line.
+
+Stopping: rounds 3, 4 and 5 raised the mean SSIM by 0.0022, 0.0020 and 0.0001, each under 0.005, and
+rounds 4 and 5 both pass every accuracy target with the blind judge at 4 and 6 of 9.
+
+Nagomi comparison, final (a fresh judge, the model's hero Mac and Nagomi's at the same height, the
+model shown first this time): model 7/10, Nagomi 3/10. "Verdict: mac-1 is the more real one, because
+at a glance it reads as a believable dark-mode macOS 26 desktop: the window chrome, toolbars, Finder
+sidebar, transparent menu bar and SF text all look right." (mac-1 is the model.) Its tells for the
+model are the drawn app icons and the missing Apple logo, both kept for the licences above, and the
+"Things to try" card, which is the site's own guide rather than a macOS widget.

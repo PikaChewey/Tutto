@@ -346,4 +346,5 @@
 .mb .clock .gap { width: 7px; }
 .os .dock2 .t .bdg { background: rgb(238,57,47); font-weight: 400; line-height: 25px; box-shadow: 0 .5px 2px rgba(0,0,0,.35); } /* sampled from the real Dock badge */
 .os .app-files .side { box-shadow: inset 0 -.5px 0 rgb(49,77,137), inset 0 -1px 0 rgb(41,56,95), inset 0 0 0 1px rgb(40,46,60); } /* the bottom edge picks up the wallpaper's blue (first shadow paints on top) */
-.os .menu { box-shadow: inset 0 0 0 .5px rgba(120,165,255,.6), inset 0 0 0 1px rgba(120,160,240,.47), 0 0 0 .5px rgba(0,0,0,.85), 0 10px 30px rgba(0,0,0,.35); } /* the rim takes the wallpaper's blue, as the real menu's does */
+.os .menu { box-shadow: inset 0 0 0 .5px rgba(120,165,255,.6), inset 0 0 0 1px rgba(120,160,240,.47), 0 0 0 .5px rgba(0,0,0,.85), 0 6px 24px rgba(0,0,0,.2); backdrop-filter: blur(60px) brightness(.63) saturate(1.15); -webkit-backdrop-filter: blur(60px) brightness(.63) saturate(1.15); } /* the rim takes the wallpaper's blue, as the real menu's does; a lighter shadow and a little more of the wallpaper's colour (fitted) */
+.os .dock2 .t .ico2 { filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.3)); } /* real Dock icons cast a soft shadow (fitted) */
