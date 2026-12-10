@@ -30,22 +30,42 @@ if (q.has("panel")) {
   host.appendChild(mac.root);
   (window as any).tutto = { mac };
   (window as any).__ready = true;
+} else if (q.get("fixture") === "ref" && !q.has("surface")) {
+  // The reference scenes at the real Mac's size, frozen (tests/model-ref.mjs, tests/accuracy.py).
+  document.body.className = "surface-only";
+  document.body.innerHTML = "";
+  const host = document.createElement("div");
+  host.className = "surface-host";
+  document.body.appendChild(host);
+  const scene = q.get("scene") ?? "desk";
+  const mac = new Mac(() => {}, { fixture: scene });
+  host.appendChild(mac.root);
+  if (scene === "menu") mac.desktopMenuAt(560, 415);
+  if (scene === "panel") mac.togglePanel(true, false);
+  (window as any).tutto = { mac };
+  (window as any).__ready = true;
 } else if (q.has("surface")) {
   // One of Tutto's surfaces alone, on the colour its render was drawn on (match test).
   document.body.className = "surface-only";
   document.body.innerHTML = "";
-  document.body.style.background = `#${q.get("bg") ?? "4a4a4a"}`;
+  document.body.style.background = "#000"; // the renders' transparent corners
   const host = document.createElement("div");
   host.className = "surface-host";
   document.body.appendChild(host);
-  const mac = new Mac(() => {});
+  const mac = new Mac(() => {}, q.has("fixture") ? { fixture: "desk" } : {});
   mac.root.style.background = "transparent";
   host.appendChild(mac.root);
   const what = q.get("surface");
   mac.root.querySelectorAll(".wall, .wins, .mb, .dock2, .widget").forEach((n) => ((n as HTMLElement).style.visibility = "hidden"));
-  if (what === "switcher") { (window as any).__swIcons = true; mac.close("doc"); mac.switcherStep(1); }
-  if (what === "clipboard") mac.openClipboard();
-  document.querySelectorAll<HTMLElement>(".tglass").forEach((g) => { g.style.background = `#${q.get("bg") ?? "4a4a4a"}`; g.style.backdropFilter = "none"; g.style.boxShadow = "inset 0 0 0 1px rgba(255,255,255,.12)"; });
+  if (what === "switcher") {
+    // The windows of the switcher's demo render, most recent first: Safari, Notes, Terminal, Finder, TextEdit (minimized).
+    (window as any).__swIcons = true;
+    ["files", "term", "notes", "web"].forEach((id) => mac.focus(id));
+    mac.minimize("doc");
+    mac.switcherStep(1);
+  }
+  if (what === "clipboard") { mac.focus("web"); mac.openClipboard(); }
+  document.querySelectorAll<HTMLElement>(".tglass").forEach((g) => { g.style.background = `#${q.get("bg") ?? "4a4a4a"}`; g.style.backdropFilter = "none"; g.style.boxShadow = "inset 0 0 0 1px rgba(255,255,255,.1)"; });
   (window as any).tutto = { mac };
   (window as any).__ready = true;
 } else {

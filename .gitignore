@@ -11,3 +11,6 @@ site/dist/
 site/.impeccable/
 site/src/.impeccable/
 site/src/mac/.impeccable/
+site/tests/ref/
+site/tests/out/
+site/.venv/

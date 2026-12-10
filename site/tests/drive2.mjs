@@ -64,7 +64,7 @@ await page.locator('.menu .it:has-text("Change Wallpaper")').click();
 check("Change Wallpaper… changes it", await E(page, () => tutto.mac.wallpaperIndex) === 1);
 // 11 a menu bar menu
 await page.locator('.mb .m:has-text("Window")').click();
-await page.locator('.menu .it:has-text("Documents")').click();
+await page.locator('.menu .it:has-text("Applications")').click();
 check("Window menu lists the windows and switches", await E(page, () => tutto.mac.frontId) === "files");
 // 12 Tutto's panel from its glyph
 await page.locator(".mb .tutto").click();

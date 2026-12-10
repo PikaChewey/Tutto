@@ -17,7 +17,7 @@
   --hair: rgba(255, 255, 255, 0.1);
   --accent: #0a84ff;
   --alert: #ff453a;
-  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Inter", system-ui, sans-serif;
+  --sans: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Inter", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
   --caption: "Geist", var(--sans);
   --frame: rgba(255, 255, 255, 0.155);

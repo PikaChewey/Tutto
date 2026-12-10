@@ -2,38 +2,40 @@
 // the Dock, a magnifying Dock, menus, a live clock) with Tutto running in it as it runs on a real
 // Mac. Every action reports through `done` so the things-to-try widget and the tests see it.
 import { Panel, type PanelEvent } from "../panel";
-import { appName, ensureIconDefs, fileIcon, files, glyphs, icons, notes, terminal, wallpaper } from "./apps";
-import { glyph, small } from "../icons";
+import { appName, ensureIconDefs, glyphs, icons } from "./apps";
+import { BADGES, DOCK, H, MB, SCENES, W, menuTitlesHTML, statusHTML, winHTML, type Win } from "./desk";
 
+export { W, H, MB };
 export type Done = "panel" | "hover" | "mute" | "awake" | "switcher" | "clipboard" | "capture" | "strip";
 
-interface Win { id: string; app: string; title: string; x: number; y: number; w: number; h: number; plain?: boolean; state: "open" | "min" | "closed" }
-
-export const W = 1440, H = 900, MB = 33;
 const WIDTHS = [0.33, 0.5, 0.66, 0.75];
+const WALLS = ["wall-0", "wall-1", "wall-2"];
 
-const clips = [
-  { t: "Ask about the strip widths before Friday", k: "Text", src: "Notes", ic: "notes" },
-  { t: "https://github.com/PikaChewey/Tutto", k: "Link", src: "Browser", ic: "web" },
-  { t: "#0A84FF", k: "Text", src: "Files", ic: "files", sw: "#0A84FF" },
-  { t: "git clone https://github.com/PikaChewey/Tutto.git", k: "Text", src: "Terminal", ic: "term" },
-  { t: "Executed 570 tests, with 0 failures in 16.2 seconds", k: "Text", src: "Terminal", ic: "term" },
-  { t: "Panel.png · 640 × 1676", k: "Image", src: "Files", ic: "files" },
-  { t: "Launch notes for the README", k: "Text", src: "Notes", ic: "notes" },
+const clips: { t: string; k: "Text" | "Link"; src: string; age: string; long: string }[] = [
+  { t: "Ask about the strip widths before Friday", k: "Text", src: "Notes", age: "2m", long: "2 minutes ago" },
+  { t: "https://github.com/PikaChewey/Tutto", k: "Link", src: "Safari", age: "9m", long: "9 minutes ago" },
+  { t: "git clone https://github.com/PikaChewey/Tutto.git", k: "Text", src: "Terminal", age: "14m", long: "14 minutes ago" },
+  { t: "Executed 570 tests, with 0 failures in 16.2 seconds", k: "Text", src: "Terminal", age: "38m", long: "38 minutes ago" },
+  { t: "Launch notes for the README", k: "Text", src: "TextEdit", age: "1h", long: "1 hour ago" },
+  { t: "Check the panel over a white page and a dark one.", k: "Text", src: "Notes", age: "3h", long: "3 hours ago" },
+  { t: "Record the tour at 1440 × 900", k: "Text", src: "TextEdit", age: "1d", long: "Yesterday" },
 ];
+const symText = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M2.5 3.5h11M2.5 6.5h8M2.5 9.5h11M2.5 12.5h7"/></svg>`;
+const symLink = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M7 9a2.8 2.8 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4l-.8.8M9 7a2.8 2.8 0 0 0-4 0L3 9a2.8 2.8 0 0 0 4 4l.8-.8"/></svg>`;
 
 export class Mac {
   root = document.createElement("div");
   panel: Panel;
   private wins: Win[] = [
-    { id: "files", app: "files", title: "Documents", x: 372, y: 58, w: 760, h: 470, state: "open" },
-    { id: "web", app: "web", title: "github.com/PikaChewey/Tutto", x: 540, y: 120, w: 840, h: 586, state: "open" },
-    { id: "notes", app: "notes", title: "Notes", x: 346, y: 250, w: 620, h: 470, state: "open" },
-    { id: "term", app: "term", title: "app — -zsh — 92×22", x: 820, y: 470, w: 580, h: 300, plain: true, state: "open" },
-    { id: "music", app: "music", title: "Music", x: 1060, y: 96, w: 330, h: 300, state: "min" },
-    { id: "doc", app: "text", title: "Launch notes.txt", x: 140, y: 420, w: 656, h: 422, plain: true, state: "min" },
+    { id: "web", app: "web", title: "PikaChewey/Tutto", x: 300, y: 64, w: 1000, h: 700, state: "open" },
+    { id: "files", app: "files", title: "Applications", x: 386, y: 120, w: 920, h: 436, state: "open" },
+    { id: "notes", app: "notes", title: "Launch checklist", x: 250, y: 300, w: 860, h: 520, state: "open" },
+    { id: "term", app: "term", title: "tmp — zsh — 92×22", x: 760, y: 470, w: 660, h: 330, state: "open" },
+    { id: "doc", app: "text", title: "Launch notes.txt", x: 152, y: 73, w: 656, h: 422, state: "min" },
+    { id: "music", app: "music", title: "Music", x: 1080, y: 96, w: 330, h: 300, state: "closed" },
+    { id: "settings", app: "settings", title: "General", x: 395, y: 128, w: 723, h: 669, state: "closed" },
   ];
-  private order: string[] = ["files", "web", "term", "notes"];
+  private order: string[] = ["web", "files", "term", "notes"];
   private z = 10;
   private wallIndex = 0;
   private muted = false;
@@ -46,53 +48,53 @@ export class Mac {
   private cbQuery = "";
   private toastTimer = 0;
   private capture: { x0: number; y0: number; el: HTMLElement } | null = null;
+  private dockRecent = DOCK.recent;
+  private dockDots: number[] | null = null;
   pointerOver = false;
   reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  constructor(private done: (d: Done) => void) {
+  constructor(private done: (d: Done) => void, private opts: { fixture?: string } = {}) {
     ensureIconDefs();
     this.root.className = "os";
     this.root.setAttribute("role", "application");
     this.root.setAttribute("aria-label", "A model Mac with Tutto running in its menu bar");
-    this.panel = new Panel((e) => this.panelEvent(e));
+    this.panel = new Panel((e) => this.panelEvent(e), { fixture: !!opts.fixture });
+    const sc = opts.fixture ? SCENES[opts.fixture] ?? SCENES.desk : null;
+    if (sc) {
+      // The reference scene: one window at the captured frame (or none), the Dock as it was.
+      this.wins.forEach((w) => (w.state = "closed"));
+      if (sc.win) { const [id, x, y, ww, hh] = sc.win; const w = this.winState(id); Object.assign(w, { x, y, w: ww, h: hh, state: "open" }); this.order = [id]; } else this.order = [];
+      if (sc.win?.[0] === "term") this.winState("term").title = "guest — ref-terminal.command — sleep ◂ ref-terminal.command — 120×30";
+      if (sc.recent) this.dockRecent = sc.recent;
+      this.dockDots = sc.dots;
+      this.root.classList.add("fixture");
+    }
     this.build();
     this.tick();
-    setInterval(() => this.tick(), 1000);
+    if (!sc) setInterval(() => this.tick(), 1000);
   }
 
   // ======================= Building =======================
 
   private build() {
+    const fx = !!this.opts.fixture;
     this.root.innerHTML = `
-      <div class="wall">${wallpaper(0)}</div>
-      ${this.widgetHTML()}
+      <div class="wall"><img alt="" src="${WALLS[0]}.webp" srcset="${WALLS[0]}-1x.webp 1x, ${WALLS[0]}.webp 2x" width="${W}" height="${H}" decoding="async"></div>
+      ${fx ? "" : this.widgetHTML()}
       <div class="wins"></div>
-      <div class="mb">
-        <span class="m app">Notes</span><span class="m">File</span><span class="m">Edit</span><span class="m">Format</span><span class="m">View</span><span class="m">Window</span><span class="m">Help</span>
-        <span class="r">
-          <button type="button" class="si tutto" aria-label="Tutto" aria-haspopup="dialog" aria-expanded="false">${glyph(18)}<span class="time" hidden></span></button>
-          <span class="si dotted" aria-hidden="true">${glyphs.cube}</span>
-          <span class="si" aria-hidden="true">${glyphs.wave}</span>
-          <span class="si" aria-hidden="true">${glyphs.play}</span>
-          <span class="si" aria-hidden="true">${glyphs.moon}</span>
-          <span class="si" aria-hidden="true">${glyphs.bt}</span>
-          <span class="si" aria-hidden="true">${glyphs.wifi}</span>
-          <span class="si" aria-hidden="true"><span class="badge-in">EN</span></span>
-          <span class="si" aria-hidden="true">${glyphs.battery}</span>
-          <span class="si" aria-hidden="true">${glyphs.spot}</span>
-          <span class="si" aria-hidden="true">${glyphs.toggles}</span>
-          <span class="clock"></span>
-        </span>
+      <div class="mb"><span class="apple" aria-hidden="true"></span><span class="ms"></span>
+        <span class="r">${statusHTML()}<span class="clock"></span></span>
       </div>
-      <div class="dock2" aria-label="Dock">${["files", "web", "notes", "text", "term", "music", "chat", "settings"].map((a) => this.tileHTML(a)).join("")}<span class="div"></span>${this.tileHTML("trash")}</div>
+      <div class="dock2" aria-label="Dock"></div>
       <div class="pw" hidden></div>
       <div class="sw2 tglass" role="listbox" aria-label="Windows"></div>
       <div class="cb tglass" role="dialog" aria-label="Clipboard history"></div>
       <div class="sbar tglass" aria-hidden="true"></div>
       <div class="toast2 tglass" role="status" aria-live="polite"><div class="th" hidden></div><div class="tx"><b></b><span></span></div></div>`;
     this.$(".pw").appendChild(this.panel.el);
-    this.$(".wins").innerHTML = this.wins.map((w) => this.winHTML(w)).join("");
+    this.$(".wins").innerHTML = this.wins.map((w) => winHTML(w, { fixture: fx })).join("");
     this.wins.forEach((w) => this.place(w, false));
+    this.buildDock();
     this.restack();
     this.wire();
     this.placePanel();
@@ -101,10 +103,14 @@ export class Mac {
   private $<T extends HTMLElement = HTMLElement>(sel: string) { return this.root.querySelector<T>(sel)!; }
   private winEl(id: string) { return this.$(`.wins > [data-w="${id}"]`); }
 
-  private tileHTML(a: string) {
-    const name = a === "trash" ? "Trash" : appName[a];
-    return `<button type="button" class="t${this.isRunning(a) ? " run" : ""}" data-app="${a}" aria-label="${name}" style="border:0;background:none;padding:0;cursor:default">
-      <span class="ico2">${icons[a]}</span>${a === "chat" ? `<span class="bdg">2</span>` : ""}<span class="dot"></span><span class="tip">${name}</span></button>`;
+  private buildDock() {
+    const kept = DOCK.kept, recent = this.dockRecent;
+    const tile = (a: string, k: number) => {
+      const name = appName[a];
+      return `<button type="button" class="t" data-app="${a}" data-k="${k}" aria-label="${name}">
+        <span class="ico2">${icons[a]}</span>${BADGES[a] ? `<span class="bdg">${BADGES[a]}</span>` : ""}<span class="dot"></span><span class="tip">${name}</span></button>`;
+    };
+    this.$(".dock2").innerHTML = `${kept.map((a, k) => tile(a, k)).join("")}<span class="div"></span>${recent.map((a, k) => tile(a, kept.length + k)).join("")}<span class="div"></span>${tile("trash", kept.length + recent.length)}`;
   }
   private isRunning(a: string) { return this.wins.some((w) => w.app === a && w.state !== "closed"); }
 
@@ -118,53 +124,6 @@ export class Mac {
       <div class="hd"><b>Things to try</b><span class="count">0 of ${items.length}</span></div>
       ${items.map(([id, t]) => `<button type="button" class="todo" data-todo="${id}"><span class="ck">${glyphs.check}</span>${t}</button>`).join("")}
       <p class="note">Over this screen, Tab, V and S stand in for ⌘Tab, ⌃⇧V and ⇧⌘1, which your browser keeps for itself.</p></div>`;
-  }
-
-  private winHTML(w: Win): string {
-    const tl = `<span class="tl"><b data-a="close">${glyphs.x}</b><b data-a="min">${glyphs.minus}</b><b data-a="zoom">${glyphs.full}</b></span>`;
-    let tb = "", body = "";
-    switch (w.app) {
-      case "files":
-        tb = `<span class="cap2"><i>${glyphs.back}</i><span class="sep"></span><i>${glyphs.fwd}</i></span><span class="ttl">Documents</span><span style="flex:1"></span>
-          <span class="cap2"><i>${glyphs.grid}</i><i>${glyphs.list}</i></span><span class="cap2"><i>${glyphs.share}</i></span><span class="cap2"><i>${glyphs.search}</i></span>`;
-        body = `<div class="side">${this.sideHTML()}</div>
-          <div class="fgrid">${files.map(([n, k]) => `<div class="fi"><span class="fic">${fileIcon(k)}</span><span>${n}</span></div>`).join("")}</div>`;
-        break;
-      case "web":
-        tb = `<span class="cap2"><i>${glyphs.sidebar}</i></span><span class="cap2"><i>${glyphs.back}</i><i>${glyphs.fwd}</i></span>
-          <span class="url">${glyphs.lock}<span>github.com/PikaChewey/Tutto</span></span><span class="cap2"><i>${glyphs.share}</i><i>${glyphs.plus}</i><i>${glyphs.tabs}</i></span>`;
-        body = `<div class="page">
-          <div class="crumb"><span class="av"></span>PikaChewey / <b>Tutto</b><span class="pub">Public</span></div>
-          <div class="readme"><div class="rh"><img src="icon-256.webp" alt="" width="54" height="54"><div><h2>Tutto</h2><p>Every Mac utility you actually use, in one quiet menu bar app.</p></div></div>
-          <p class="lead">Seventeen everyday tools in one native Swift app. The app is 14 MB, it uses about 20 MB of memory when it starts and no measurable CPU while idle.</p>
-          <div class="rcols"><img src="panel-1x.webp" alt="" width="200" height="524"><ul><li><b>System</b> battery, CPU, GPU, memory, temperatures, fans</li><li><b>Agents</b> Claude Code and Codex sessions, unread chats, usage</li><li><b>⌘Tab</b> a card for every window</li><li><b>Screenshots</b> area, editor, scrolling, recording</li><li><b>Clipboard</b> history that pastes where you were</li><li><b>Sound</b> any app's own level, or muted</li></ul></div></div></div>`;
-        break;
-      case "notes":
-        tb = `<span class="cap2"><i>${glyphs.sidebar}</i></span><span style="flex:1"></span><span class="cap2"><i>${glyphs.compose}</i></span><span class="cap2"><i>${glyphs.search}</i></span>`;
-        body = `<div class="nlist">${notes.list.map(([t, d, p], i) => `<div class="nr${i === 0 ? " on" : ""}"><b>${t}</b><span><em>${d}</em> ${p}</span></div>`).join("")}</div>
-          <div class="ned">${notes.body}</div>`;
-        break;
-      case "term":
-        body = `<div class="term">${terminal}</div>`;
-        break;
-      case "text":
-        body = `<div class="doc">Launch notes\n\nScreens for the README, one per tool.\nAsk about the strip widths before Friday.\nCheck the panel over a white page and a dark one.</div>`;
-        break;
-      case "music":
-        tb = `<span class="ttl">Music</span>`;
-        body = `<div class="mus"><div class="art"></div><b>Slow Light</b><span>Evening Set</span><div class="eq">${"<i></i>".repeat(12)}</div><div class="mbar"><i></i></div></div>`;
-        break;
-    }
-    const title = w.plain ? `<span class="ttl">${w.app === "text" ? `<span class="dg"><svg viewBox="0 0 12 15" aria-hidden="true"><path d="M1 1h6.5L11 4.5V14H1z" fill="#d9dbdf"/><path d="M7.5 1v3.5H11" fill="#aeb2b8"/><path d="M3 7h6M3 9h6M3 11h4" stroke="#8a8f96" stroke-width=".8"/></svg></span>` : ""}${w.title}${w.app === "text" ? `<span class="dc">${glyphs.chev}</span>` : ""}</span>` : "";
-    return `<section class="mw${w.plain ? " plain" : ""} app-${w.app}" data-w="${w.id}" aria-label="${appName[w.app]} window">
-      ${tl}<div class="tb">${title}${tb}</div><div class="body">${body}</div></section>`;
-  }
-
-  private sideHTML() {
-    const row = (g: string, t: string, on = false) => `<a class="${on ? "on" : ""}">${g}${t}</a>`;
-    return `${row(glyphs.clock, "Recents")}${row(glyphs.shared, "Shared")}
-      <h6>Favorites</h6>${row(glyphs.apps, "Applications")}${row(glyphs.window, "Desktop")}${row(glyphs.doc, "Documents", true)}${row(glyphs.dl, "Downloads")}
-      <h6>Locations</h6>${row(glyphs.cloud, "Cloud Drive")}${row(glyphs.home, "Home")}${row(glyphs.drive, "Macintosh HD")}${row(glyphs.globe, "Network")}`;
   }
 
   // ======================= Windows =======================
@@ -193,8 +152,10 @@ export class Mac {
     this.order.forEach((id, i) => (this.winEl(id).style.zIndex = String(this.z + i)));
     const front = [...this.order].reverse().find((id) => this.wins.find((w) => w.id === id)?.state === "open");
     this.root.querySelectorAll(".wins > .mw").forEach((el) => el.classList.toggle("front", (el as HTMLElement).dataset.w === front));
-    this.$(".mb .app").textContent = front ? appName[this.wins.find((w) => w.id === front)!.app] : "Files";
-    this.root.querySelectorAll<HTMLElement>(".dock2 .t").forEach((t) => t.classList.toggle("run", this.isRunning(t.dataset.app!)));
+    const app = front ? this.wins.find((w) => w.id === front)!.app : SCENES[this.opts.fixture ?? ""]?.front ?? "files";
+    const ms = this.$(".mb .ms");
+    if (ms.dataset.app !== app) { ms.dataset.app = app; ms.innerHTML = menuTitlesHTML(app); this.wireMenus(); }
+    this.root.querySelectorAll<HTMLElement>(".dock2 .t").forEach((t) => t.classList.toggle("run", this.dockDots ? this.dockDots.includes(+t.dataset.k!) : t.dataset.app === "files" || this.isRunning(t.dataset.app!)));
   }
   get frontId() { return [...this.order].reverse().find((id) => this.wins.find((w) => w.id === id)?.state === "open") ?? ""; }
   winState(id: string) { return this.wins.find((w) => w.id === id)!; }
@@ -253,7 +214,6 @@ export class Mac {
     dock.querySelectorAll<HTMLElement>(".t").forEach((t) => t.addEventListener("click", () => this.dockClick(t.dataset.app!)));
     // Menu bar: Tutto's glyph opens its panel; app menus open a menu.
     this.$(".mb .tutto").addEventListener("click", (e) => { e.stopPropagation(); this.togglePanel(); });
-    r.querySelectorAll<HTMLElement>(".mb .m").forEach((m) => m.addEventListener("pointerdown", (e) => { e.stopPropagation(); this.menuFor(m); }));
     // The desktop: right-click for its menu; any click outside closes menus and the panel.
     this.$(".wall").addEventListener("contextmenu", (e) => { e.preventDefault(); this.desktopMenu(e); });
     r.addEventListener("pointerdown", (e) => {
@@ -272,6 +232,10 @@ export class Mac {
     document.addEventListener("keyup", (e) => { if (e.key === "Control" || e.key === "Alt") this.stripBar(false); });
   }
 
+  private wireMenus() {
+    this.root.querySelectorAll<HTMLElement>(".mb .m").forEach((m) => m.addEventListener("pointerdown", (e) => { e.stopPropagation(); this.menuFor(m); }));
+  }
+
   private magnify(x: number | null) {
     const k = this.scale();
     this.root.querySelectorAll<HTMLElement>(".dock2 .t").forEach((t) => {
@@ -281,14 +245,14 @@ export class Mac {
         const d = Math.abs(x - (r.left + r.width / 2)) / k;
         s = 1 + 0.42 * Math.max(0, Math.cos(Math.min(d / 150, 1) * Math.PI / 2));
       }
-      t.style.width = `${64 * s}px`;
+      t.style.width = `${64 * s}px`; t.style.height = `${64 * s}px`;
       (t.firstElementChild as HTMLElement).style.transform = `scale(${s})`;
     });
   }
 
   private zoom(id: string) {
     const w = this.winState(id);
-    const full: [number, number, number, number] = [8, MB + 6, W - 16, H - MB - 104];
+    const full: [number, number, number, number] = [8, MB + 6, W - 16, H - MB - 114];
     const was = (w as any).prev as [number, number, number, number] | undefined;
     if (was) { [w.x, w.y, w.w, w.h] = was; (w as any).prev = undefined; } else { (w as any).prev = [w.x, w.y, w.w, w.h]; [w.x, w.y, w.w, w.h] = full; }
     this.place(w);
@@ -305,7 +269,7 @@ export class Mac {
     m.setAttribute("role", "menu");
     m.innerHTML = items.map((it) => it === "-" ? "<hr>" : typeof it === "string" ? `<div class="it dis" role="menuitem" aria-disabled="true">${it}</div>`
       : `<div class="it" role="menuitem">${it[0]}${it[2] ? `<span class="ch">${glyphs.chev}</span>` : ""}</div>`).join("");
-    m.style.left = `${Math.min(x, W - 230)}px`; m.style.top = `${Math.min(y, H - 260)}px`;
+    m.style.left = `${Math.min(x, W - 200)}px`; m.style.top = `${Math.min(y, H - 260)}px`;
     let i = 0;
     m.querySelectorAll<HTMLElement>(".it").forEach((el) => {
       const it = items.filter((x) => x !== "-")[i++];
@@ -319,15 +283,19 @@ export class Mac {
 
   private desktopMenu(e: MouseEvent) {
     const r = this.root.getBoundingClientRect(), k = this.scale();
-    this.showMenu((e.clientX - r.left) / k, (e.clientY - r.top) / k, [
-      ["New Folder", () => this.toast("New Folder", "untitled folder")], "-", "Get Info",
+    this.desktopMenuAt((e.clientX - r.left) / k, (e.clientY - r.top) / k);
+  }
+  desktopMenuAt(x: number, y: number) {
+    this.showMenu(x, y, [
+      ["New Folder", () => this.toast("New Folder", "untitled folder")], "-", "Get Info", "-",
       ["Change Wallpaper…", () => this.cycleWallpaper()], ["Edit Widgets…", () => this.toast("Widgets", "The things-to-try card stays")], "-",
       ["Use Stacks", () => this.toast("Stacks", "Nothing to stack on this desktop")], ["Sort By", () => {}, true], ["Show View Options", () => {}],
     ]);
   }
   cycleWallpaper() {
     this.wallIndex = (this.wallIndex + 1) % 3;
-    this.$(".wall").innerHTML = wallpaper(this.wallIndex);
+    const n = WALLS[this.wallIndex], img = this.$<HTMLImageElement>(".wall img");
+    img.srcset = `${n}-1x.webp 1x, ${n}.webp 2x`; img.src = `${n}.webp`;
   }
   get wallpaperIndex() { return this.wallIndex; }
 
@@ -337,9 +305,9 @@ export class Mac {
     if (was) return;
     m.classList.add("on");
     const name = m.textContent || "";
-    const x = m.offsetLeft;
+    const x = m.offsetLeft - 11;
     const items: Record<string, (string | [string, () => void, boolean?])[]> = {
-      File: [["New Note", () => this.focus("notes")], ["New Window", () => this.focus("files")], "-", ["Close Window", () => this.frontId && this.close(this.frontId)]],
+      File: [["New Finder Window", () => this.focus("files")], ["New Note", () => this.focus("notes")], "-", ["Close Window", () => this.frontId && this.close(this.frontId)]],
       Edit: [["Undo", () => {}], "Redo", "-", ["Cut", () => {}], ["Copy", () => {}], ["Paste", () => {}], ["Select All", () => {}]],
       View: [["Show Sidebar", () => {}], ["Show Toolbar", () => {}], "-", ["Enter Full Screen", () => this.frontId && this.zoom(this.frontId)]],
       Window: [["Minimize", () => this.frontId && this.minimize(this.frontId)], ["Zoom", () => this.frontId && this.zoom(this.frontId)], "-", ...this.wins.filter((w) => w.state !== "closed").map((w) => [w.title, () => this.focus(w.id)] as [string, () => void])],
@@ -351,10 +319,10 @@ export class Mac {
   // ======================= Clock and Stay Awake =======================
 
   private tick() {
-    const now = new Date();
+    const now = this.opts.fixture ? new Date(2026, 11, 9, 0, 41) : new Date();
     const day = now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
-    const time = now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-    this.$(".mb .clock").textContent = `${day} ${time}`;
+    const time = now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s/, " ");
+    this.$(".mb .clock").innerHTML = `${day}<span class="gap"></span>${time}`;
     if (this.awakeEnd) {
       const left = Math.max(0, Math.round((this.awakeEnd - Date.now()) / 1000));
       const t = this.$(".mb .tutto .time");
@@ -373,17 +341,17 @@ export class Mac {
   // ======================= Tutto's panel =======================
 
   private placePanel() {
-    const icon = this.$(".mb .tutto");
-    const ix = icon.offsetLeft + icon.offsetWidth / 2;
-    this.$(".pw").style.left = `${Math.min(Math.max(ix - 160, 8), W - 328)}px`;
+    const icon = this.$(".mb .tutto"), g = icon.querySelector<HTMLElement>(".g")!;
+    const ix = icon.offsetLeft + (this.$(".mb .r").offsetLeft || 0) + g.offsetLeft + g.offsetWidth / 2;
+    this.$(".pw").style.left = this.opts.fixture === "panel" ? "1133.5px" : `${Math.min(Math.max(ix - 160, 8), W - 328)}px`;
     this.panel.el.querySelector<HTMLElement>(".scroll")!.style.maxHeight = `${H - 39 - 8 - 34 - 8 - 42 - 12}px`;
   }
   get panelOpen() { return !this.$(".pw").hidden; }
-  togglePanel(open = !this.panelOpen) {
+  togglePanel(open = !this.panelOpen, highlight = true) {
     this.closeMenus();
     this.$(".pw").hidden = !open;
     const g = this.$(".mb .tutto");
-    g.classList.toggle("on", open); g.setAttribute("aria-expanded", String(open));
+    g.classList.toggle("on", open && highlight); g.setAttribute("aria-expanded", String(open));
     if (open) { this.placePanel(); this.panel.start(); this.done("panel"); } else { this.panel.stop(); this.panel.hover(null); }
   }
   private panelEvent(e: PanelEvent) {
@@ -454,14 +422,17 @@ export class Mac {
     if (!this.swOpen) {
       this.togglePanel(false);
       this.swSel = list.length > 1 ? 1 : 0;
-      sw.innerHTML = `<div class="top"><b class="cap-geist">Windows</b><b>${list.length}</b></div>
-        <div class="row">${list.map((w, i) => {
+      const titleOf = (w: Win) => w.app === "files" ? "Applications" : w.app === "notes" ? "Launch checklist" : w.app === "web" ? "PikaChewey/Tutto" : w.title;
+      sw.style.width = `${Math.min(list.length, 6) * 222 - 14 + 44}px`;
+      sw.innerHTML = `<div class="top"><span class="cap">Windows</span><b>${list.length}</b><span class="st"></span></div>
+        <div class="strip"><div class="row">${list.map((w, i) => {
           const el = this.winEl(w.id), k = Math.min(208 / w.w, 130 / w.h);
           const clone = el.outerHTML.replace(/style="[^"]*"/, `style="position:relative;width:${w.w}px;height:${w.h}px;transform:none;opacity:1"`).replace(/ (min|gone|front)/g, "").replace(/data-w="[^"]*"/, "");
-          const pic = (window as any).__swIcons ? `<span class="ico2" style="position:absolute;left:76px;top:37px;width:56px;height:56px;filter:none">${icons[w.app]}</span>` : `<div style="transform:scale(${k}) translate(-50%,-50%)">${clone}</div>`;
-          return `<button type="button" class="card" role="option" data-i="${i}"><span class="pic"><span class="clip">${pic}</span><span class="num">${i + 1}</span></span>
-            <span class="who"><span class="ico2">${icons[w.app]}</span><span><b>${w.app === "files" ? "Documents" : w.app === "notes" ? "Launch checklist" : w.title}</b><span>${appName[w.app]}${w.state === "min" ? " · Minimized" : ""}</span></span></span></button>`;
-        }).join("")}</div>
+          const pic = (window as any).__swIcons ? `<span class="ico2 big">${icons[w.app]}</span>` : `<div class="thumb" style="transform:scale(${k}) translate(-50%,-50%)">${clone}</div>`;
+          return `<button type="button" class="card${w.state === "min" ? " min" : ""}" role="option" data-i="${i}"><span class="pic"><span class="clip">${pic}</span>
+              <span class="bdg">${i < 9 ? `<b>${i + 1}</b>` : ""}${w.state === "min" ? `<i>Minimized</i>` : ""}</span></span>
+            <span class="who"><span class="ico2">${icons[w.app]}</span><span class="tx"><b>${titleOf(w)}</b><span>${appName[w.app]}</span></span></span></button>`;
+        }).join("")}</div></div>
         <div class="hints">1–9 JUMP · W CLOSE · M MINIMIZE · Q QUIT · F FILL · R RENAME · / SEARCH · \` SAME APP · ESC</div>`;
       sw.querySelectorAll<HTMLElement>(".card").forEach((c) => c.addEventListener("click", () => { this.swSel = +c.dataset.i!; this.commitSwitcher(true); }));
       sw.classList.add("show");
@@ -469,9 +440,11 @@ export class Mac {
     } else {
       this.swSel = (this.swSel + dir + list.length) % list.length;
     }
-    sw.querySelectorAll<HTMLElement>(".card").forEach((c) => c.classList.toggle("sel", +c.dataset.i! === this.swSel));
+    sw.querySelectorAll<HTMLElement>(".card").forEach((c) => { c.classList.toggle("sel", +c.dataset.i! === this.swSel); c.setAttribute("aria-selected", String(+c.dataset.i! === this.swSel)); });
+    const picked = list[this.swSel];
+    sw.querySelector(".top .st")!.textContent = picked?.state === "min" ? "Minimized" : "";
     clearTimeout(this.swTimer);
-    this.swTimer = window.setTimeout(() => this.commitSwitcher(true), 1500);
+    if (!this.opts.fixture) this.swTimer = window.setTimeout(() => this.commitSwitcher(true), 1500);
   }
   commitSwitcher(go: boolean) {
     clearTimeout(this.swTimer);
@@ -487,14 +460,16 @@ export class Mac {
     this.togglePanel(false);
     const cb = this.$(".cb");
     this.cbSel = 0; this.cbQuery = "";
+    (cb as any).filter = "All";
+    const target = this.frontId ? appName[this.winState(this.frontId).app] : "the active app";
     cb.innerHTML = `<div class="srch">${glyphs.search}<input type="text" placeholder="Search clipboard history" aria-label="Search clipboard history" spellcheck="false" autocomplete="off">
-        <span class="chips">${["All", "Text", "Images", "Files", "Links"].map((c, i) => `<button type="button" class="${i ? "" : "on"}" data-f="${c}">${c}</button>`).join("")}</span></div>
-      <div class="main"><ul role="listbox"></ul><div class="prev"></div></div>
-      <div class="foot"><span>Paste to Notes<kbd>↩</kbd></span><span>Copy<kbd>⌘↩</kbd></span><span>Pin<kbd>⇧⌘P</kbd></span><span>Delete<kbd>⌘⌫</kbd></span><span class="end">Type<kbd>⇥</kbd></span></div>`;
+        <span class="pills">${["All", "Text", "Images", "Files", "Links"].map((c, i) => `<button type="button" class="${i ? "" : "on"}" data-f="${c}">${c}</button>`).join("")}</span></div>
+      <div class="main"><ul role="listbox" aria-label="Clips"></ul><div class="pv"></div></div>
+      <div class="foot"><span>Paste to ${target}<kbd>↩</kbd></span><span>Copy<kbd>⌘↩</kbd></span><span>Pin<kbd>⇧⌘P</kbd></span><span>Delete<kbd>⌘⌫</kbd></span><span class="end">Type<kbd>⇥</kbd></span></div>`;
     const input = cb.querySelector("input")!;
     input.addEventListener("input", () => { this.cbQuery = input.value; this.cbSel = 0; this.cbRender(); });
-    cb.querySelectorAll<HTMLElement>(".chips button").forEach((b) => b.addEventListener("click", () => {
-      cb.querySelectorAll(".chips button").forEach((x) => x.classList.toggle("on", x === b)); (cb as any).filter = b.dataset.f; this.cbSel = 0; this.cbRender();
+    cb.querySelectorAll<HTMLElement>(".pills button").forEach((b) => b.addEventListener("click", () => {
+      cb.querySelectorAll(".pills button").forEach((x) => x.classList.toggle("on", x === b)); (cb as any).filter = b.dataset.f; this.cbSel = 0; this.cbRender();
     }));
     this.cbRender();
     cb.classList.add("show");
@@ -502,20 +477,24 @@ export class Mac {
   }
   private cbItems() {
     const f = (this.$(".cb") as any).filter as string | undefined;
-    return clips.filter((c) => (!f || f === "All" || (f === "Links" ? c.k === "Link" : f === "Images" ? c.k === "Image" : f === "Text" ? c.k === "Text" : false))
+    return clips.filter((c) => (!f || f === "All" || (f === "Links" ? c.k === "Link" : f === "Text" ? c.k === "Text" : false))
       && c.t.toLowerCase().includes(this.cbQuery.toLowerCase()));
   }
   private cbRender() {
     const items = this.cbItems();
     const ul = this.$(".cb ul");
-    ul.innerHTML = items.length ? items.map((c, i) => `<li role="option" data-i="${i}" class="${i === this.cbSel ? "sel" : ""}">${c.sw ? `<span class="sw" style="background:${c.sw}"></span>` : `<span class="k ico2">${icons[c.ic]}</span>`}<span>${c.t}</span><small>${c.src}</small></li>`).join("")
-      : `<div class="empty">Nothing matches “${this.cbQuery}”</div>`;
+    ul.innerHTML = items.length ? items.map((c, i) => `<li role="option" data-i="${i}" aria-selected="${i === this.cbSel}" class="${i === this.cbSel ? "sel" : ""}"><span class="k">${c.k === "Link" ? symLink : symText}</span><span class="t">${c.t}</span><small>${c.age}</small></li>`).join("")
+      : this.cbQuery ? `<div class="empty">Nothing matches “${this.cbQuery.replace(/</g, "&lt;")}”.</div>` : "";
     ul.querySelectorAll<HTMLElement>("li").forEach((li) => {
       li.addEventListener("pointerenter", () => { this.cbSel = +li.dataset.i!; this.cbRender(); });
       li.addEventListener("dblclick", () => { this.cbSel = +li.dataset.i!; this.pasteSelected(); });
     });
     const c = items[this.cbSel];
-    this.$(".cb .prev").innerHTML = c ? `<div>${c.t}</div><div class="meta">${c.k} · from ${c.src} · ${c.t.length} characters</div>` : "";
+    const field = (k: string, v: string) => `<span class="cap">${k}</span><span class="v">${v}</span>`;
+    this.$(".cb .pv").innerHTML = c ? `<div class="body${c.k === "Link" ? " link" : ""}">${c.k === "Link"
+        ? `<span class="lk">${symLink}</span><b>${new URL(c.t).host}</b><span class="u">${c.t}</span>` : c.t.replace(/</g, "&lt;")}</div>
+      <div class="meta">${field("Source", c.src)}${field("Type", c.k)}${field("Size", `${c.t.length} characters`)}${field("Copied", c.long)}</div>`
+      : `<div class="none">${""}<span>No history yet</span></div>`;
   }
   private cbMove(d: number) { const n = this.cbItems().length; if (n) { this.cbSel = (this.cbSel + d + n) % n; this.cbRender(); } }
   closeClipboard() { this.$(".cb").classList.remove("show"); (document.activeElement as HTMLElement)?.blur?.(); }
@@ -589,7 +568,7 @@ export class Mac {
     const ed = document.createElement("div");
     ed.className = "ed";
     ed.setAttribute("role", "dialog"); ed.setAttribute("aria-label", "Screenshot editor");
-    const ex = (W - 1100) / 2, ey = MB + 20;
+    const ex = (W - 1100) / 2, ey = MB + 40;
     Object.assign(ed.style, { left: `${ex}px`, top: `${ey}px` });
     const toolsSvg = ["M5 5h14v14H5z", "M5 19c3-6 5-6 6-3s3 3 6-6", "M4 20l4-1 10-10-3-3L5 16z", "M5 19L19 5M11 5h8v8", "M4 6h16v12H4z", "M4 4h5v5H4zM15 4h5v5h-5zM4 15h5v5H4zM15 15h5v5h-5z"];
     ed.innerHTML = `<div class="etb"><span class="tl"><b style="background:#ec6765"></b><b style="background:#f2ca44"></b><b style="background:#65c466"></b></span>
@@ -713,7 +692,8 @@ export class Mac {
     const b = this.root.querySelector(`.widget [data-todo="${id}"]`);
     if (!b || b.classList.contains("done")) return;
     b.classList.add("done");
-    const n = this.root.querySelectorAll(".widget .done").length, all = this.root.querySelectorAll(".widget .todo").length;
-    this.$(".widget .count").textContent = `${n} of ${all}`;
+    const w = this.$(".widget"); // the live one: the editor's picture of the desk holds a copy
+    const n = w.querySelectorAll(".done").length, all = w.querySelectorAll(".todo").length;
+    w.querySelector(".count")!.textContent = `${n} of ${all}`;
   }
 }

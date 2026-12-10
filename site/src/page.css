@@ -120,7 +120,7 @@
 
 /* Test routes */
 body.surface-only { margin: 0; }
-.surface-host { position: relative; width: 1440px; height: 900px; }
+.surface-host { position: relative; width: 1512px; height: 982px; }
 
 @media (max-width: 900px) {
   .feat { grid-template-columns: 1fr; gap: 24px; padding: 40px 0; }

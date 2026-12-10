@@ -1,6 +1,6 @@
 // Tutto's menu bar panel, as the app draws it (MenuPanel.swift): header, tools bar, battery card,
 // six readings, Agents, the control chips and the footer. Numbers and agent sessions are made up.
-import { apps, chip, glyph, small, tool } from "./icons";
+import { apps, badges, chip, glyph, small, tool } from "./icons";
 
 export type PanelEvent =
   | { kind: "tool-hover"; id: string; title: string; keys: string[] }
@@ -28,10 +28,12 @@ const soundApps = [
   { id: "mail", name: "Mail", playing: false },
 ];
 
-function line(points: number[], w = 74, h = 10): string {
+/** A reading's faint line. With `scale` the values are drawn against 0…scale (the app plots percentages
+ *  on 0–100), else stretched between their own low and high. */
+function line(points: number[], scale?: number, w = 74, h = 10): string {
   const max = Math.max(...points), min = Math.min(...points);
   const xs = points.map((_, i) => (i / (points.length - 1)) * w);
-  const ys = points.map((p) => h - 1 - ((p - min) / (max - min || 1)) * (h - 2));
+  const ys = points.map((p) => scale ? h - (p / scale) * h : h - 1 - ((p - min) / (max - min || 1)) * (h - 2));
   const d = xs.map((x, i) => `${i ? "L" : "M"}${x.toFixed(1)} ${ys[i].toFixed(1)}`).join("");
   return `<svg class="line" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}L${w} ${h}L0 ${h}Z" fill="rgba(10,132,255,.18)"/><path d="${d}" fill="none" stroke="#0a84ff" stroke-width="1.25" vector-effect="non-scaling-stroke"/></svg>`;
 }
@@ -46,74 +48,93 @@ export class Panel {
   private timer = 0;
   reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  constructor(private emit: (e: PanelEvent) => void, private opts: { real?: boolean } = {}) {
+  constructor(private emit: (e: PanelEvent) => void, private opts: { real?: boolean; fixture?: boolean } = {}) {
     this.el = document.createElement("div");
     this.el.className = "panel";
     this.el.setAttribute("role", "dialog");
     this.el.setAttribute("aria-label", "Tutto");
-    this.series = [
+    this.series = opts.fixture ? [
+      [56, 50, 39, 28, 28, 33, 39, 56, 39, 44], [85, 85, 85, 85, 85, 85, 85, 85, 85, 85],
+      [11, 11, 11, 11, 11, 11, 22, 50, 56, 61], [], [61, 61, 61, 67, 72, 67, 67, 67, 67, 67], [],
+    ] : [
       [22, 23, 22, 22, 21, 22, 21, 22, 22, 22], [83, 83, 83, 83, 83, 83, 83, 83, 83, 83],
       [35, 36, 35, 36, 37, 36, 35, 36, 36, 36], [], [52, 56, 54, 58, 55, 57, 59, 56, 57, 59], [],
     ];
     this.render();
   }
 
+  /** What the panel reads. The fixture is the state the reference capture of the real panel showed
+   *  (tests/ref/mac/panel.png), so the two can be compared number for number. */
+  private data() {
+    const f = !!this.opts.fixture, real = !!this.opts.real;
+    return {
+      head: f || real ? `<span class="v">${small.warn}Disk almost full</span><span class="d">${f ? "5.89" : "14.1"} GB free</span>` : `<span class="v">On battery</span><span class="d">4 h 12 min left</span>`,
+      batt: f ? 49 : 61, cycles: f ? 182 : 181, watts: f ? 13 : real ? 20 : 12,
+      busy: f ? [["web", 81], ["term", 26], ["music", 24]] : [["web", 41], ["music", 12], ["term", 8]],
+      cpu: f ? "38" : "22", mem: f ? "85" : "83", gpu: f ? "55" : "36",
+      disk: f ? { n: "5.89", m: 0.99, alert: true } : real ? { n: "14.1", m: 0.97, alert: true } : { n: "212", m: 0.64, alert: false },
+      net: f ? "28" : "59", temp: f ? "63" : "64",
+      limits: f ? ["Week · Fri 5 AM", "5 h · Out in 45 min"] : ["Week · Thu 2 AM", "5 h · Out in 45 min"],
+    };
+  }
+
   private render() {
+    const d = this.data();
     const t = tools.map((x) => `<button type="button" data-tool="${x.id}" aria-label="${x.title}${x.keys.length ? `, ${x.keys.join("")}` : ""}">${tool[x.id]}</button>`).join("");
-    const readings: { lab: string; n: string; u: string; s?: number; m?: number; alert?: boolean }[] = [
-      { lab: "CPU", n: "22", u: "%", s: 0 }, { lab: "Memory", n: "83", u: "%", s: 1 }, { lab: "GPU", n: "36", u: "%", s: 2 },
-      this.opts.real ? { lab: "Disk", n: "14.1", u: "GB", m: 0.97, alert: true } : { lab: "Disk", n: "212", u: "GB", m: 0.64 }, { lab: "Network", n: "↓ 59", u: "KB/s", s: 4 }, { lab: "Temp", n: "64", u: "°C", m: 0.4 },
+    const readings: { lab: string; n: string; u: string; s?: number; m?: number; alert?: boolean; pre?: string }[] = [
+      { lab: "CPU", n: d.cpu, u: "%", s: 0 }, { lab: "Memory", n: d.mem, u: "%", s: 1 }, { lab: "GPU", n: d.gpu, u: "%", s: 2 },
+      { lab: "Disk", n: d.disk.n, u: "GB", m: d.disk.m, alert: d.disk.alert }, { lab: "Network", n: d.net, u: "KB/s", s: 4, pre: "↓" }, { lab: "Temp", n: d.temp, u: "°C", m: (Number(d.temp) - 30) / 70 },
     ];
     const tiles = readings.map((r, i) => `
       <div class="pc r10 tilep${r.alert ? " alert" : ""}" data-reading="${r.lab}" title="${r.lab}">
         <div class="lab">${r.lab}</div>
-        <div class="num" data-i="${i}">${r.n}<small>${r.u}</small></div>
-        ${r.m !== undefined ? `<div class="meter"><i style="width:${r.m * 100}%"></i></div>` : line(this.series[r.s!])}
+        <div class="num">${r.pre ? `<span class="pre">${r.pre}</span>` : ""}<span data-i="${i}">${r.n}</span><small>${r.u}</small></div>
+        ${r.m !== undefined ? `<div class="meter"><i style="width:${r.m * 100}%"></i></div>` : line(this.series[r.s!], this.opts.fixture ? 100 : undefined)}
       </div>`).join("");
     const rows: [string, string, string, string][] = [
       ["claude", "Add dark mode to settings", `<span class="wait">Waiting 4 min</span>`, "hand"],
-      ["codex", "Fix the flaky upload test", "12 min", ""],
-      ["claude", "Speed up the image cache", "1 h 5 min", ""],
+      ["codex", "Fix the flaky upload test", "12 min", "spin"],
+      ["claude", "Speed up the image cache", "1 h 5 min", "spin"],
       ["claude", "Plan the next release", "25 min", "dot"],
       ["codex", "Set up the release script", "2 h 3 min", "dot"],
       ["claude", "Review the landing page copy", "8 h", "dot"],
     ];
     const agentRows = rows.map(([a, title, age, mark], i) => `
-      <div class="arow" style="top:${36.5 + i * 27}px" role="button" tabindex="-1">
-        <span class="ico">${apps[a].replace('<span class="ico">', "").replace("</span>", "")}${mark === "dot" ? '<i class="dot"></i>' : ""}</span>
+      <div class="arow${i === 0 ? " nu" : ""}" style="top:${36.9 + i * 27}px" role="button" tabindex="-1">
+        <span class="ico">${apps[a].replace('<span class="ico">', "").replace("</span>", "")}${mark === "dot" ? '<i class="dot"></i>' : mark === "hand" || mark === "spin" ? `<i class="bdg">${badges[mark]}</i>` : ""}</span>
         <span class="t">${title}</span><span class="a">${age}</span>
       </div>`).join("");
     this.el.innerHTML = `
       <div class="cap p-head">
         <span aria-hidden="true">${glyph(18)}</span>
-        ${this.opts.real ? `<span class="v">${small.warn}Disk almost full</span><span class="d">14.1 GB free</span>` : `<span class="v">On battery</span><span class="d">4 h 12 min left</span>`}
+        ${d.head}
       </div>
       <div class="scroll">
         <div class="cards">
           <div class="cap p-tools" role="toolbar" aria-label="Tools">${t}</div>
           <div class="pc p-batt">
             <div class="top">
-              <span class="battico" aria-hidden="true"><i style="width:61%"></i></span>
-              <span class="pct">61<small>%</small></span>
-              <span class="hc">Health 93 %<br>181 cycles</span>
-              <span class="w"><b>${this.opts.real ? 20 : 12}<small>W</small></b><span>DRAIN</span></span>
+              <span class="battico" aria-hidden="true"><i style="width:${d.batt}%"></i></span>
+              <span class="pct">${d.batt}<small>%</small></span>
+              <span class="hc">Health 93 %<br>${d.cycles} cycles</span>
+              <span class="w"><b>${d.watts}<small>W</small></b><span>DRAIN</span></span>
             </div>
             <div class="busy"><span class="lab">Busiest</span>
-              <span class="chipapp">${apps.web}41 %</span><span class="chipapp">${apps.music}12 %</span><span class="chipapp">${apps.term}8 %</span>
+              ${d.busy.map(([a, n]) => `<span class="chipapp">${apps[a]}${n} %</span>`).join("")}
             </div>
             <div class="rule"></div>
-            <div class="bt"><span style="width:16px;height:16px;display:grid">${small.bt}</span>Bluetooth batteries<button type="button">Show</button></div>
+            <div class="bt"><span style="width:16px;height:16px;display:grid">${small.buds}</span>Bluetooth batteries<button type="button">Show</button></div>
           </div>
           <div class="p-tiles">${tiles}</div>
           <div class="pc p-agents">
             <div class="hd">Agents <span>1 needs you</span></div>
             ${agentRows}
             <div class="aline" style="top:200px">1 more unread</div>
-            <div class="aline" style="top:230px"><span class="pair">${apps.claude}${apps.claude}</span><b>2 done</b> Landing page, Write the API docs</div>
-            <div class="aline" style="top:260px">2 dev servers left running <span style="color:var(--ink2)">762.9 MB</span><button type="button" class="stop">Stop</button></div>
+            <div class="aline" style="top:230px"><span class="pair"><i>${apps.claude}</i><i>${apps.claude}</i></span><b>2 done</b><span class="names">Landing page, Write the API docs</span></div>
+            <div class="aline dev" style="top:260px">2 dev servers left running <span class="mem">762.9 MB</span><button type="button" class="stop">Stop</button></div>
             <div class="limits">
-              <div class="limit"><div class="row">${apps.claude}Claude<b>63<small>%</small></b></div><div class="bar"><i style="width:63%"></i><u style="left:69%"></u></div><div class="cap2">Week · Thu 2 AM</div></div>
-              <div class="limit hot"><div class="row">${apps.codex}Codex<b>78<small>%</small></b></div><div class="bar"><i style="width:78%"></i><u style="left:60%"></u></div><div class="cap2">5 h · Out in 45 min</div></div>
+              <div class="limit"><div class="row">${apps.claude}Claude<b>63<small>%</small></b></div><div class="bar"><i style="width:63%"></i><u style="left:69%"></u></div><div class="lcap">${d.limits[0]}</div></div>
+              <div class="limit hot"><div class="row">${apps.codex}Codex<b>78<small>%</small></b></div><div class="bar"><i style="width:78%"></i><u style="left:60%"></u></div><div class="lcap">${d.limits[1]}</div></div>
             </div>
           </div>
           <div class="p-chips" role="group" aria-label="Controls">
@@ -238,7 +259,7 @@ export class Panel {
 
   /** The readings' faint lines move once a second while the panel shows (no motion under Reduce Motion). */
   start() {
-    if (this.reduceMotion || this.timer) return;
+    if (this.reduceMotion || this.timer || this.opts.fixture) return;
     this.timer = window.setInterval(() => {
       const nums = this.el.querySelectorAll<HTMLElement>(".num");
       [0, 1, 2, 4].forEach((s) => {
@@ -248,7 +269,7 @@ export class Panel {
         arr.push(next); arr.shift();
         const tile = nums[s].parentElement!;
         tile.querySelector("svg.line")!.outerHTML = line(arr);
-        nums[s].firstChild!.textContent = s === 4 ? `↓ ${next}` : String(next);
+        nums[s].querySelector("[data-i]")!.textContent = String(next);
       });
     }, 1000);
   }
