@@ -12,7 +12,7 @@ export const W = 1512, H = 982, MB = 33;
 // (the app's name, bold) at 55 pt from the left edge.
 const INK: Record<string, number> = {
   Finder: 40, TextEdit: 52, Terminal: 54.5, Safari: 37, Notes: 37, Music: 37, Messages: 59, "System Settings": 101, Mail: 28, Photos: 47, Calendar: 61, Maps: 34, Preview: 53, "Script Editor": 82,
-  File: 19.5, Edit: 22, View: 29, Go: 16.5, Window: 47.5, Help: 26.5, Format: 41.5, Shell: 28, History: 42, Bookmarks: 66, Song: 33, Controls: 57, Account: 55, Mailbox: 53, Message: 55, Image: 37, Tools: 34, Script: 37,
+  File: 20.25, Edit: 22.25, View: 28.25, Go: 16.13, Window: 47.25, Help: 26.5, Format: 41.5, Shell: 28, History: 42, Bookmarks: 66, Song: 33, Controls: 57, Account: 55, Mailbox: 53, Message: 55, Image: 37, Tools: 34, Script: 37,
 };
 export const MENUS: Record<string, string[]> = {
   files: ["File", "Edit", "View", "Go", "Window", "Help"],

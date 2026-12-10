@@ -382,4 +382,6 @@ body.panel-only .solo { position: relative; width: 320px; }
   background: linear-gradient(rgba(255,255,255,.25), rgba(255,255,255,.04) 55%, rgba(255,255,255,.05));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
 .os .aline .stop { font-weight: 500; } /* the real "Stop" is lighter than 600 */
-.os .chip { letter-spacing: -.15px; font-weight: 620; } /* the tile labels run a hair tighter and heavier than Chrome's 600 */
+.os .chip { height: 49px; font-size: 10.5px; font-weight: 560; letter-spacing: -.1px; } /* Tutto: 10.5 pt medium, 9 pt above and below */
+.os .chip[data-chip="compress"] span { font-size: 9.8px; } /* SwiftUI shrinks "Compress" to fit its tile (minimumScaleFactor .75, 2 pt inset) */
+.os .arow .a { font-size: 11px; font-weight: 430; } /* Tutto: 11 pt regular, monospaced digits */

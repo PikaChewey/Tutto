@@ -115,3 +115,32 @@ the screen now has the model's ratio, and the windows open clear of the "Things 
 Finder's Applications grid has a pictogram per app (drawn here), and Notes' ticks have checkmarks.
 A fresh judge compared the hero Mac with Nagomi's at the same height: "Verdict: mac-2 is more real
 than mac-1" (mac-2 is this model; it scored 6/10 against Nagomi's 3/10).
+
+## Round 3
+
+| surface | kind | SSIM | target | ΔE2000 | edge pt | tiles missed | pass |
+|---|---|---|---|---|---|---|---|
+| menubar | macos | 0.976 | 0.90 | 0.52 | 1.0 | 2/29 | yes |
+| dock | macos | 0.985 | 0.90 | 0.60 | 1.1 | 0/124 | yes |
+| finder | macos | 0.988 | 0.90 | 0.59 | 2.0 | 1/398 | yes |
+| safari | macos | 0.981 | 0.90 | 0.50 | 2.0 | 0/394 | yes |
+| settings | macos | 0.969 | 0.90 | 1.08 | 2.0 | 0/425 | yes |
+| textedit | macos | 0.997 | 0.90 | 0.20 | 0.5 | 0/154 | yes |
+| terminal | macos | 0.987 | 0.90 | 0.92 | 1.0 | 2/215 | yes |
+| menu | macos | 0.955 | 0.90 | 2.03 | 0.5 | 0/83 | yes |
+| switcher | tutto | 0.972 | 0.92 | 0.44 | 1.1 | 0/296 | yes |
+| clipboard | tutto | 0.971 | 0.92 | 0.47 | 2.0 | 0/313 | yes |
+| panel-top | tutto | 0.923 | 0.92 | 2.52 | 1.1 | 0/105 | yes |
+| readings | tutto | 0.923 | 0.92 | 2.01 | 1.6 | 0/74 | yes |
+| agents | tutto | 0.929 | 0.92 | 2.77 | 1.1 | 0/151 | yes |
+| controls | tutto | 0.930 | 0.92 | 2.01 | 1.5 | 0/41 | yes |
+
+Mean SSIM 0.9633 over 14 surfaces; 14 of 14 pass.
+
+Blind test, round 3 (9 pairs, seed 303, Notes has no reference): the judge picked the real one in 5 of 9.
+Right on Agents card, Dock, clipboard (medium), switcher and menu bar (medium); wrong on window chrome,
+controls row, Finder sidebar and panel top. Its tells, which round 4 checks:
+- Menu bar: it reads the real clock's digits as equal-width and its date-to-time gap as narrower. The
+  fitted positions disagree (equal-width digits drop the menu bar to 0.948), so round 4 re-measures.
+- Clipboard: the real ages read wider and heavier ("14m" starts 2 pt further left); the details block
+  under the list sits ~2 pt lower.

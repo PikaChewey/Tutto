@@ -321,7 +321,7 @@ export class Mac {
   private tick() {
     const now = this.opts.fixture ? new Date(2026, 11, 9, 0, 41) : new Date();
     const day = now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
-    const time = now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s/, " ");
+    const time = now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s/, '<span class="nb">\u202f</span>'); // macOS sets a narrow no-break space before AM/PM
     this.$(".mb .clock").innerHTML = `${day}<span class="gap"></span>${time}`;
     if (this.awakeEnd) {
       const left = Math.max(0, Math.round((this.awakeEnd - Date.now()) / 1000));
