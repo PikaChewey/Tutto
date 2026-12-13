@@ -317,7 +317,7 @@ struct StudyControl: View {
     var body: some View {
         switch id {
         case "sound": if let sound = model.sound { SoundCard(sound: sound) }
-        case "convert": if let converter = model.converter { ConvertCard(converter: converter) }
+        case "convert": if let converter = model.converter { ConvertCard(converter: converter, control: PanelControls.convert) }
         case "agents": if let agents = model.agents { AgentsCard(agents: agents) }
         default: ControlRows(model: model, ids: [id], editing: nil)
         }
@@ -396,7 +396,7 @@ struct StudyWide: View {
                             }
                         }
                     }
-                    if let converter = model.converter { ConvertCard(converter: converter) }
+                    if let converter = model.converter { ConvertCard(converter: converter, control: PanelControls.convert) }
                 }
                 .frame(width: PanelGrid.content)
                 VStack(spacing: PanelGrid.gap) {

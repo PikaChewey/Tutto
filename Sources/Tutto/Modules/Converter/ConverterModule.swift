@@ -3,7 +3,7 @@
 //  Tutto
 //
 //  Convert and compress files on this Mac. Four ways in:
-//    • the Convert & Compress card in the menu bar panel: drop files to compress (or zip), convert, resize or crop;
+//    • the Compress and Convert cards in the menu bar panel: drop files to compress (or zip), or to convert, resize or crop;
 //    • the Convert window (⌃⇧K): drop files on it, pick a format, a size or a shape, or set how
 //      hard Compress works and run it;
 //    • while dragging files anywhere, tap ⇧: a wheel of formats opens at the pointer; drop on one;
@@ -63,6 +63,8 @@ final class ConverterModule: ModuleController {
     private(set) var savedBytes: Int64 { didSet { if persists { defaults.set(savedBytes, forKey: Keys.saved) } } }
     /// What's being done, while it is.
     private(set) var working: String?
+    /// The job running compresses (the panel's Compress button shows it live; the rest, Convert).
+    private(set) var workingCompresses = false
     private(set) var progress = 0.0
 
     @ObservationIgnored private let defaults = UserDefaults.standard
@@ -81,11 +83,8 @@ final class ConverterModule: ModuleController {
         var result: UUID?
     }
 
-    enum PanelDropMode: String, CaseIterable {
-        case compress, convert, resize, crop
-
-        var title: String { rawValue.capitalized }
-    }
+    /// What a drop on the panel's card does (Compress's card compresses; Convert's converts, resizes or crops).
+    typealias PanelDropMode = ConverterPanelMode
 
     init() {
         let d = UserDefaults.standard
@@ -161,6 +160,7 @@ final class ConverterModule: ModuleController {
         running = true
         let job = queue.removeFirst()
         let label = job.action.working
+        workingCompresses = job.action == .compress
         working = job.files.count == 1 ? "\(label): \(job.files[0].lastPathComponent)" : "\(label): \(job.files.count) files"
         progress = 0
         pill.show(title: working ?? label, progress: 0)

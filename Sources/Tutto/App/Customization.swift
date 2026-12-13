@@ -19,7 +19,7 @@ import TuttoKit
 final class PanelLayoutStore {
     /// Tutto's own cards.
     enum Card: String, CaseIterable, Identifiable {
-        case battery, devices, cpu, memory, gpu, disk, network, temperature, agents, compress, awake, clicker, fan, sound, tools
+        case battery, devices, cpu, memory, gpu, disk, network, temperature, agents, compress, convert, awake, clicker, fan, sound, tools
 
         var id: String { rawValue }
 
@@ -34,7 +34,8 @@ final class PanelLayoutStore {
             case .network: "Network"
             case .temperature: "Temperature"
             case .agents: "Agents"
-            case .compress: "Convert & Compress"
+            case .compress: "Compress"
+            case .convert: "Convert"
             case .awake: "Stay awake"
             case .clicker: "Auto clicker"
             case .fan: "Fan"
@@ -55,7 +56,8 @@ final class PanelLayoutStore {
             case .network: "Down and up, and the last minute."
             case .temperature: "The processor's temperature."
             case .agents: "Claude Code and Codex: who needs you, what each costs, and their limits. Shows when you use them."
-            case .compress: "Drop files to compress, convert, resize, crop or zip them."
+            case .compress: "Drop files to make smaller copies, or zip them."
+            case .convert: "Drop files to convert, resize or crop them."
             case .awake: "A timer, and how long is left."
             case .clicker: "Its speed, its keys and a switch."
             case .fan: "Speed, and automatic or your own."
@@ -75,11 +77,8 @@ final class PanelLayoutStore {
             case .network: "arrow.up.arrow.down"
             case .temperature: "thermometer.medium"
             case .agents: ModuleID.agents.symbol
-            case .compress: ModuleID.converter.symbol
-            case .awake: ModuleID.awake.symbol
-            case .clicker: ModuleID.clicker.symbol
-            case .fan: "fan"
-            case .sound: "speaker.wave.2"
+            // The controls: the icons of their buttons in the panel.
+            case .compress, .convert, .awake, .clicker, .fan, .sound: ControlStrip.symbol(rawValue)
             case .tools: "command"
             }
         }
@@ -89,7 +88,7 @@ final class PanelLayoutStore {
             switch self {
             case .battery: [.wide, .small]
             case .cpu, .memory, .gpu, .disk, .network, .temperature: [.small, .wide]
-            case .devices, .agents, .compress, .awake, .clicker, .fan, .sound, .tools: [.wide]
+            case .devices, .agents, .compress, .convert, .awake, .clicker, .fan, .sound, .tools: [.wide]
             }
         }
 
@@ -171,7 +170,7 @@ final class PanelLayoutStore {
         if model.clicker != nil { cards.append(.card(.clicker)) }
         if model.sensors?.hasFans == true { cards.append(.card(.fan)) }
         if model.sound != nil, SoundModule.isSupported { cards.append(.card(.sound)) }
-        if model.converter != nil { cards.append(.card(.compress)) }
+        if model.converter != nil { cards += [.card(.compress), .card(.convert)] }
         return cards
     }
 
