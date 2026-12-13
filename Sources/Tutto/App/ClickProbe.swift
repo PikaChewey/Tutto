@@ -3,14 +3,16 @@
 //  Tutto
 //
 //  Debug-only: `Tutto --click-probe <dir> [trials]` puts the real panel in an off-screen window and
-//  clicks the control chips the way a hand does (pointer arrives, sometimes clicks at once, sometimes
-//  rests; holds 20-250 ms; sometimes drifts 1-4 pt while held), at random spots on each chip, and
-//  counts the clicks that didn't open or close the control. Nothing is clicked on screen.
+//  clicks the controls row's buttons the way a hand does (pointer arrives, sometimes clicks at once,
+//  sometimes rests; holds 20-250 ms; sometimes drifts 1-4 pt while held), at random spots on each
+//  button, and counts the clicks that didn't open or close the control, or that opened Compress or
+//  Convert in the other's mode. Nothing is clicked on screen.
 //
 
 #if DEBUG
 import AppKit
 import SwiftUI
+import TuttoKit
 
 @MainActor
 enum ClickProbe {
@@ -97,11 +99,17 @@ enum ClickProbe {
             RecordingProbe.pump(0.3)
             return CGPoint(x: x - frame.minX, y: y - frame.minY)
         }
-        // The chips: each click opens its control, or closes it when it's the open one.
+        // The buttons: each click opens its control, or closes it when it's the open one; Compress's
+        // card compresses and Convert's converts (or resizes or crops, from its menu).
+        var modes: [String: Set<String>] = [:]
+        say("buttons: " + frames.keys.filter { $0.hasPrefix("chip.") }.sorted().map { key in
+            String(format: "%@ %.0fx%.0f", String(key.dropFirst(5)), frames[key]!.width, frames[key]!.height)
+        }.joined(separator: ", "))
         for trial in 0..<trials {
             let chips = frames.filter { $0.key.hasPrefix("chip.") }
             guard let key = chips.keys.sorted().randomElement(using: &generator), let frame = chips[key] else { say("no chips"); break }
             let id = String(key.dropFirst(5))
+            ConvertCard.probeMode = nil
             let at = click(frame)
             expected = expected == id ? nil : id
             attempts[key, default: 0] += 1
@@ -110,8 +118,16 @@ enum ClickProbe {
                 failures[key, default: 0] += 1
                 say(String(format: "MISS #%d %@ at (%.0f,%.0f): open=%@ expected=%@", trial, id, at.x, at.y, got ?? "nil", expected ?? "nil"))
                 expected = got
+            } else if let open = got, let converter = model.converter, let want = PanelControls.mode(for: open, last: converter.panelMode) {
+                let mode = ConvertCard.probeMode
+                modes[open, default: []].insert(mode?.rawValue ?? "none")
+                if mode != want {
+                    failures[key, default: 0] += 1
+                    say("MISS #\(trial) \(open) opened in mode \(mode?.rawValue ?? "none"), expected \(want.rawValue)")
+                }
             }
         }
+        say("converter cards opened in: " + modes.keys.sorted().map { "\($0) → \(modes[$0]!.sorted().joined(separator: "/"))" }.joined(separator: ", "))
         // Close whatever is open, so the cards below sit where they were measured.
         if let open = expected, let frame = frames["chip.\(open)"] { _ = click(frame) }
         RecordingProbe.pump(0.5)

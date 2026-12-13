@@ -138,13 +138,18 @@ public struct PanelLayout: Codable, Equatable, Sendable {
         sizes[id] = size == fallback ? nil : size
     }
 
+    /// The form written today. 1: parts, readings and controls apart; 2: one list of cards (no
+    /// version written); 3: Convert & Compress split into Compress and Convert.
+    public static let version = 3
+
     enum CodingKeys: String, CodingKey {
-        case widgets, sizes, tools
+        case version, widgets, sizes, tools
         case sections, readings, controls  // version 1
     }
 
-    /// Reads this layout, or a version 1 layout (moved to one list of cards, with the same order
-    /// and the same things hidden). Anything unreadable keeps its default.
+    /// Reads this layout, or an older one: a version 1 layout moves to one list of cards, with the
+    /// same order and the same things hidden; before version 3, Convert takes its place right after
+    /// Compress, hidden if Compress was. Anything unreadable keeps its default.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func arrangement(_ key: CodingKeys) -> Arrangement? { try? c.decodeIfPresent(Arrangement.self, forKey: key) }
@@ -158,13 +163,28 @@ public struct PanelLayout: Codable, Equatable, Sendable {
                                    readings: arrangement(.readings) ?? Arrangement(),
                                    controls: arrangement(.controls) ?? Arrangement())
         }
+        let saved = (try? c.decodeIfPresent(Int.self, forKey: .version)) ?? 2
+        if saved < 3 { widgets = Self.splitConvert(widgets) }
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(Self.version, forKey: .version)
         try c.encode(widgets, forKey: .widgets)
         if !sizes.isEmpty { try c.encode(sizes, forKey: .sizes) }
         try c.encode(tools, forKey: .tools)
+    }
+
+    /// Version 3 (2026-12-12): the Convert & Compress card became two buttons. A layout saved before
+    /// keeps "compress" for Compress, and gains "convert" right after it, hidden if Compress was.
+    public static func splitConvert(_ widgets: Arrangement) -> Arrangement {
+        var widgets = widgets
+        let compress = PanelControls.compress, convert = PanelControls.convert
+        if let at = widgets.order.firstIndex(of: compress), !widgets.order.contains(convert) {
+            widgets.order.insert(convert, at: at + 1)
+        }
+        if widgets.hidden.contains(compress) { widgets.hidden.insert(convert) }
+        return widgets
     }
 
     /// A version 1 layout as one list: each part in its place, its readings or controls in theirs.

@@ -339,8 +339,8 @@ private struct WidgetGrid: View {
             DevicesCard(placeholder: editing != nil)
         case .card(.agents):
             if let agents = model.agents { AgentsCard(agents: agents, placeholder: editing != nil) }
-        case .card(.compress):
-            if let converter = model.converter { ConvertCard(converter: converter, placeholder: editing != nil) }
+        case .card(.compress), .card(.convert):
+            if let converter = model.converter { ConvertCard(converter: converter, control: id, placeholder: editing != nil) }
         case .card(.sound):
             if let sound = model.sound, SoundModule.isSupported { SoundCard(sound: sound) }
         case .card(.tools):
@@ -1941,6 +1941,9 @@ struct SoundCard: View {
 /// - Under it, the last result: "83 % smaller · 410 KB", Undo and Show under the pointer.
 struct ConvertCard: View {
     @Bindable var converter: ConverterModule
+    /// Which button opened it (2026-12-12: "separate compress and convert"): Compress's card
+    /// compresses (or zips); Convert's converts, and resizes or crops from its menu.
+    var control: String
     /// On the Customize page: shown closed, not used.
     var placeholder = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1948,9 +1951,17 @@ struct ConvertCard: View {
     /// (`convert-closed`); `convert-open` is kept for old snapshot scripts.
     nonisolated(unsafe) static var startsOpen = false
     nonisolated(unsafe) static var startsClosed = false
+    #if DEBUG
+    /// The click probe: the action the card last drew its well for.
+    nonisolated(unsafe) static var probeMode: ConverterModule.PanelDropMode?
+    #endif
 
     private var isOpen: Bool { !placeholder && !Self.startsClosed }
     private var dragging: Bool { !placeholder && PanelDrag.shared.files }
+    /// The actions this card offers, and the one a drop on its well does.
+    private var modes: [ConverterModule.PanelDropMode] { PanelControls.modes(for: control) ?? ConverterModule.PanelDropMode.allCases }
+    private var mode: ConverterModule.PanelDropMode { PanelControls.mode(for: control, last: converter.panelMode) ?? converter.panelMode }
+    private var compresses: Bool { control == PanelControls.compress }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -1966,11 +1977,12 @@ struct ConvertCard: View {
             .frame(height: 28)
             if isOpen {
                 ZStack {
-                    if dragging {
+                    // Compress has one action: its well is the place to drop.
+                    if dragging && modes.count > 1 {
                         targets(compact: false)
                             .transition(.opacity.combined(with: .scale(scale: 0.97)))
                     } else {
-                        DropWell(converter: converter)
+                        DropWell(converter: converter, mode: mode, modes: modes)
                             .transition(.opacity.combined(with: .scale(scale: 1.02)))
                     }
                 }
@@ -1980,7 +1992,8 @@ struct ConvertCard: View {
             if converter.working != nil {
                 progress
                     .transition(.opacity)
-            } else if isOpen, let latest = converter.made.first, Date().timeIntervalSince(latest.date) < 12 * 3_600 {
+            } else if isOpen, let latest = converter.made.first(where: { ($0.action == .compress) == compresses }),
+                      Date().timeIntervalSince(latest.date) < 12 * 3_600 {
                 ResultRow(made: latest, converter: converter)
                     .transition(.opacity)
             }
@@ -1989,22 +2002,25 @@ struct ConvertCard: View {
         .clipped()
         .animation(Motion.lens(reduceMotion: reduceMotion), value: dragging)
         .allowsHitTesting(!placeholder)
+        #if DEBUG
+        .onChange(of: mode, initial: true) { _, now in Self.probeMode = now }
+        #endif
     }
 
     // MARK: The line
 
     private var header: some View {
         HStack(spacing: 8) {
-            RowLabel(symbol: ModuleID.converter.symbol, title: "Convert & Compress", live: converter.working != nil,
-                     help: "Compress, convert, resize, crop or zip files")
+            RowLabel(symbol: ControlStrip.symbol(control), title: compresses ? "Compress" : "Convert",
+                     live: converter.working != nil && converter.workingCompresses == compresses,
+                     help: compresses ? "Make smaller copies of files, or zip them" : "Convert, resize or crop files")
         }
-        .help("Drop files on the panel to compress, convert, resize or crop them")
     }
 
-    /// The four places to drop, side by side.
+    /// The places to drop, side by side: Convert's three actions (Compress has the one).
     private func targets(compact: Bool) -> some View {
         HStack(spacing: compact ? 4 : 6) {
-            ForEach(ConverterModule.PanelDropMode.allCases, id: \.self) { mode in
+            ForEach(modes, id: \.self) { mode in
                 DropTarget(mode: mode, converter: converter, compact: compact,
                            fits: converter.fits(PanelDrag.shared.urls, mode: mode))
             }
@@ -2068,7 +2084,8 @@ extension ConverterModule.PanelDropMode {
     var symbol: String {
         switch self {
         case .compress: "arrow.down.right.and.arrow.up.left"
-        case .convert: "arrow.triangle.2.circlepath"
+        // As on the controls row's Convert button: a format traded for another, never mistaken for Compress.
+        case .convert: "rectangle.2.swap"
         case .resize: "arrow.up.left.and.arrow.down.right"
         case .crop: "crop"
         }
@@ -2103,14 +2120,22 @@ extension ConverterModule {
         return panelAction(for: files, mode: mode) != nil
     }
 
-    /// Every action and its settings, in one menu: the action is picked with its setting.
-    func actionMenu() -> [ChoiceMenu.Item] {
-        var compress = [ChoiceMenu.Item(title: "Smaller copies", detail: "pictures, video, PDFs, sound", checked: panelMode == .compress && !zips) {
+    /// Whether a card offering these actions has anything to choose (Compress: a .zip, with the archives tool on).
+    func hasChoices(_ modes: [PanelDropMode]) -> Bool {
+        modes.count > 1 || modes.contains { $0 != .compress } || AppModel.shared.archives != nil
+    }
+
+    /// These actions and their settings, in one menu: the action is picked with its setting. Compress
+    /// alone lists its own two ways (smaller copies, one .zip) at the top.
+    func actionMenu(_ modes: [PanelDropMode] = PanelDropMode.allCases) -> [ChoiceMenu.Item] {
+        // What this card's drop does now (Compress's always compresses), for the ticks.
+        let current = modes.contains(panelMode) ? panelMode : modes[0]
+        var compress = [ChoiceMenu.Item(title: "Smaller copies", detail: "pictures, video, PDFs, sound", checked: current == .compress && !zips) {
             self.panelMode = .compress
             self.panelZip = false
         }]
         if AppModel.shared.archives != nil {
-            compress.append(ChoiceMenu.Item(title: "One .zip", detail: "anything, folders too", checked: panelMode == .compress && zips) {
+            compress.append(ChoiceMenu.Item(title: "One .zip", detail: "anything, folders too", checked: current == .compress && zips) {
                 self.panelMode = .compress
                 self.panelZip = true
             })
@@ -2120,26 +2145,30 @@ extension ConverterModule {
                                                   ("Sound", [.m4a, .wav, .flac, .aiff]), ("Documents", [.pdf, .docx, .txt])]
         let convert = groups.flatMap { section, formats in
             formats.enumerated().map { index, format in
-                ChoiceMenu.Item(title: format.title, section: index == 0 ? section : nil, checked: panelMode == .convert && format == panelFormat) {
+                ChoiceMenu.Item(title: format.title, section: index == 0 ? section : nil, checked: current == .convert && format == panelFormat) {
                     self.panelMode = .convert
                     self.panelFormat = format
                 }
             }
         }
         let resize = ResizeSpec.picturePresets.map { spec in
-            ChoiceMenu.Item(title: spec.title, detail: spec.detail, checked: panelMode == .resize && spec == panelResize) {
+            ChoiceMenu.Item(title: spec.title, detail: spec.detail, checked: current == .resize && spec == panelResize) {
                 self.panelMode = .resize
                 self.panelResize = spec
             }
         }
-        let crop = ChoiceMenu.crops(pdf: false, current: panelMode == .crop ? panelCrop : nil) { spec in
+        let crop = ChoiceMenu.crops(pdf: false, current: current == .crop ? panelCrop : nil) { spec in
             self.panelMode = .crop
             self.panelCrop = spec
         }
-        return [ChoiceMenu.Item(title: "Compress", checked: panelMode == .compress, children: compress),
-                ChoiceMenu.Item(title: "Convert to", checked: panelMode == .convert, children: convert),
-                ChoiceMenu.Item(title: "Resize", checked: panelMode == .resize, children: resize),
-                ChoiceMenu.Item(title: "Crop", checked: panelMode == .crop, children: crop)]
+        if modes == [.compress] { return compress }
+        let all: [(PanelDropMode, ChoiceMenu.Item)] = [
+            (.compress, ChoiceMenu.Item(title: "Compress", checked: current == .compress, children: compress)),
+            (.convert, ChoiceMenu.Item(title: "Convert to", checked: current == .convert, children: convert)),
+            (.resize, ChoiceMenu.Item(title: "Resize", checked: current == .resize, children: resize)),
+            (.crop, ChoiceMenu.Item(title: "Crop", checked: current == .crop, children: crop)),
+        ]
+        return all.filter { modes.contains($0.0) }.map(\.1)
     }
 }
 
@@ -2147,6 +2176,9 @@ extension ConverterModule {
 /// its end changes what it does.
 private struct DropWell: View {
     @Bindable var converter: ConverterModule
+    /// What a drop does, and the actions its menu offers.
+    var mode: ConverterModule.PanelDropMode
+    var modes: [ConverterModule.PanelDropMode]
     @State private var hovering = false
     @State private var targeted = false
     @State private var menuHover = false
@@ -2154,7 +2186,6 @@ private struct DropWell: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.of(12), style: .continuous)
-        let mode = converter.panelMode
         HStack(spacing: 10) {
             Image(systemName: converter.zips && mode == .compress ? "doc.zipper" : mode.symbol)
                 .font(.system(size: 14, weight: .medium))
@@ -2176,17 +2207,19 @@ private struct DropWell: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
-            Button { ChoiceMenu.show(converter.actionMenu()) } label: {
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(menuHover ? Color.ink : Color.ink3)
-                    .frame(width: 24, height: 24)
-                    .contentShape(Rectangle())
-                    .lensHover(cornerRadius: 8, x: 0, y: 0, swell: Motion.iconSwell, hovering: { menuHover = $0 })
+            if converter.hasChoices(modes) {
+                Button { ChoiceMenu.show(converter.actionMenu(modes)) } label: {
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(menuHover ? Color.ink : Color.ink3)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                        .lensHover(cornerRadius: 8, x: 0, y: 0, swell: Motion.iconSwell, hovering: { menuHover = $0 })
+                }
+                .buttonStyle(PressStyle())
+                .help(modes == [.compress] ? "What a drop does: smaller copies, or one .zip" : "What a drop does: convert, resize or crop, and how")
+                .accessibilityLabel("Action: \(converter.verb(mode))")
             }
-            .buttonStyle(PressStyle())
-            .help("What a drop does: compress, convert, resize or crop, and how")
-            .accessibilityLabel("Action: \(converter.verb(mode))")
         }
         .padding(.leading, 12)
         .padding(.trailing, 8)
@@ -2207,16 +2240,16 @@ private struct DropWell: View {
         .animation(Motion.lens(reduceMotion: reduceMotion), value: targeted)
         .animation(Motion.lens(reduceMotion: reduceMotion), value: mode)
         .contentShape(shape)
-        .onTapGesture { ConvertCard.choose(converter.panelMode, converter: converter) }
+        .onTapGesture { ConvertCard.choose(mode, converter: converter) }
         .onHover { hovering = $0 }
         .onDrop(of: [.fileURL], isTargeted: $targeted) { providers in
-            ConvertCard.urls(providers) { files in converter.panelDrop(files) }
+            ConvertCard.urls(providers) { [mode] files in converter.panelDrop(files, mode: mode) }
             return true
         }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Drop files to \(converter.verb(mode)), or choose them")
-        .accessibilityAction { ConvertCard.choose(converter.panelMode, converter: converter) }
+        .accessibilityAction { ConvertCard.choose(mode, converter: converter) }
         .help("Drop files to \(converter.verb(mode)), or click to choose them · ⌥ when you drop: every option")
     }
 }
@@ -2667,9 +2700,9 @@ enum ShortcutRows {
         if model.wordCounter != nil {
             rows.append(Row(action: .wordCounter, title: "Count Words", short: "Words", symbol: ModuleID.wordCounter.symbol))
         }
-        // The Convert & Compress card has it, bigger; the tool stays for a panel without the card.
-        if model.converter != nil, !model.layout.layout.widgets.isShown(PanelLayoutStore.Card.compress.id) {
-            rows.append(Row(action: .convertFiles, title: "Convert Files", short: "Convert", symbol: ModuleID.converter.symbol))
+        // The controls row's Convert button has it, bigger; the tool stays for a panel without it.
+        if model.converter != nil, !model.layout.layout.widgets.isShown(PanelLayoutStore.Card.convert.id) {
+            rows.append(Row(action: .convertFiles, title: "Convert Files", short: "Convert", symbol: ControlStrip.symbol(PanelControls.convert)))
         }
         if model.cleaner != nil {
             rows.append(Row(action: .cleanUp, title: "Clean Up", short: "Clean", symbol: ModuleID.cleaner.symbol))
@@ -2724,7 +2757,7 @@ struct ToolsCard: View {
         .anchorPreference(key: ToolHoverKey.self, value: .bounds) { bar in
             guard let id = hovered, let index = rows.firstIndex(where: { $0.id == id }) else { return nil }
             let column = CGFloat(index % Self.perRow), line = CGFloat(index / Self.perRow)
-            return ToolHover(row: rows[index], shortcut: model.shortcuts.shortcut(for: rows[index].action), lit: lit, bar: bar,
+            return ToolHover(id: id, title: rows[index].title, shortcut: model.shortcuts.shortcut(for: rows[index].action), lit: lit, bar: bar,
                              center: Self.inset + column * (tile + Self.gap) + tile / 2, top: -30 + line * 32)
         }
     }
@@ -2787,9 +2820,13 @@ struct ToolsCard: View {
     }
 }
 
-/// The tool under the pointer and where its bar is, for the panel to draw its label.
+/// The tool (or control) under the pointer and where its bar is, for the panel to draw its label.
 struct ToolHover {
-    var row: ShortcutRows.Row
+    var id: String
+    var title: String
+    /// A control's state after its name ("10 CPS"); in the accent while it's doing something.
+    var detail: String? = nil
+    var live = false
     var shortcut: KeyShortcut?
     var lit: Int
     var bar: Anchor<CGRect>
@@ -2813,11 +2850,11 @@ struct ToolHoverLabel: View {
             if let hover {
                 let bar = proxy[hover.bar]
                 CenteredOver(center: hover.center) {
-                    ToolLabel(row: hover.row, shortcut: hover.shortcut, lit: hover.lit)
+                    ToolLabel(title: hover.title, detail: hover.detail, live: hover.live, shortcut: hover.shortcut, lit: hover.lit)
                 }
                 .frame(width: bar.width)
                 .offset(x: bar.minX, y: bar.minY + hover.top)
-                .animation(reduceMotion ? nil : .spring(duration: 0.22, bounce: 0.12), value: hover.row.id)
+                .animation(reduceMotion ? nil : .spring(duration: 0.22, bounce: 0.12), value: hover.id)
                 .transition(ThemeStore.liquid && !reduceMotion
                     ? .scale(scale: 0.55, anchor: .bottom).combined(with: .opacity).animation(.spring(duration: 0.28, bounce: 0.2))
                     : .opacity.animation(reduceMotion ? nil : .easeOut(duration: 0.12)))
@@ -2852,17 +2889,31 @@ private struct CenteredOver: Layout {
 }
 
 /// Over the tools bar: the hovered tool's name and its keys as small keycaps (lit in turn when pressed).
+/// Over the controls row: the control's name, its state, and its keys when it has them.
 private struct ToolLabel: View {
-    var row: ShortcutRows.Row
+    var title: String
+    var detail: String?
+    var live = false
     var shortcut: KeyShortcut?
     var lit: Int
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(row.title)
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(Color.ink)
-                .lineLimit(1)
+            HStack(spacing: 4) {
+                Text(title)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Color.ink)
+                if let detail {
+                    Text("·")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Color.ink3)
+                    Text(detail)
+                        .font(.system(size: 11.5).monospacedDigit())
+                        .foregroundStyle(live ? Color.themeAccent : Color.ink2)
+                        .contentTransition(.numericText())
+                }
+            }
+            .lineLimit(1)
             if let shortcut {
                 HStack(spacing: 1.5) {
                     ForEach(Array(shortcut.symbols.enumerated()), id: \.offset) { index, symbol in

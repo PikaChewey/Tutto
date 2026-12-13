@@ -102,7 +102,89 @@ final class ArrangementTests: XCTestCase {
         let data = try JSONEncoder().encode(layout)
         XCTAssertEqual(try JSONDecoder().decode(PanelLayout.self, from: data), layout)
         let keys = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any]).keys
-        XCTAssertEqual(Set(keys), ["widgets", "sizes", "tools"], "only the new form is written")
+        XCTAssertEqual(Set(keys), ["version", "widgets", "sizes", "tools"], "only the new form is written")
+        XCTAssertEqual(try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])["version"] as? Int, PanelLayout.version)
+    }
+
+    // MARK: Compress and Convert (version 3)
+
+    /// The panel's own default order for the cards these tests need (the app's `available`).
+    private let panelCards = ["tools", "battery", "cpu", "agents", "awake", "clicker", "fan", "sound", "compress", "convert"]
+
+    func testOldLayoutGainsConvertRightAfterCompress() throws {
+        // Saved before the split: Compress moved to the top, Sound hidden.
+        let old = #"{"widgets":{"order":["compress","tools","battery","cpu","agents","awake","clicker","fan","sound"],"hidden":["sound"]},"tools":{"order":[],"hidden":[]}}"#
+        let layout = try JSONDecoder().decode(PanelLayout.self, from: Data(old.utf8))
+        XCTAssertEqual(layout.widgets.order.prefix(2), ["compress", "convert"])
+        XCTAssertEqual(layout.widgets.all(panelCards),
+                       ["compress", "convert", "tools", "battery", "cpu", "agents", "awake", "clicker", "fan", "sound"])
+        XCTAssertEqual(layout.widgets.hidden, ["sound"], "Convert shows, as Compress does")
+        XCTAssertEqual(layout.widgets.visible(panelCards).prefix(2), ["compress", "convert"])
+    }
+
+    func testOldLayoutWithCompressHiddenHidesConvertToo() throws {
+        let old = #"{"widgets":{"order":[],"hidden":["compress"]},"tools":{"order":[],"hidden":[]}}"#
+        let layout = try JSONDecoder().decode(PanelLayout.self, from: Data(old.utf8))
+        XCTAssertEqual(layout.widgets.hidden, ["compress", "convert"], "the card was hidden whole: both its buttons stay out")
+        XCTAssertEqual(layout.widgets.order, [], "an untouched order stays the default")
+        XCTAssertEqual(layout.widgets.all(panelCards), panelCards)
+    }
+
+    func testUntouchedOldLayoutIsStillTheDefault() throws {
+        let old = #"{"widgets":{"order":[],"hidden":[]},"tools":{"order":[],"hidden":[]}}"#
+        let layout = try JSONDecoder().decode(PanelLayout.self, from: Data(old.utf8))
+        XCTAssertEqual(layout, PanelLayout())
+        XCTAssertFalse(layout.isCustomized)
+    }
+
+    func testMigrationRunsOnce() throws {
+        // Saved after the split: Convert hidden on its own, Compress shown, Convert moved first.
+        var layout = PanelLayout()
+        layout.widgets.move(fromOffsets: IndexSet(integer: 9), toOffset: 0, available: panelCards)
+        layout.widgets.set("convert", shown: false)
+        let decoded = try JSONDecoder().decode(PanelLayout.self, from: JSONEncoder().encode(layout))
+        XCTAssertEqual(decoded, layout, "a version 3 layout is read as it was written")
+        XCTAssertEqual(decoded.widgets.all(panelCards).first, "convert")
+        // And a version 3 layout that hides Compress alone keeps Convert shown.
+        var compressOff = PanelLayout()
+        compressOff.widgets.set("compress", shown: false)
+        let again = try JSONDecoder().decode(PanelLayout.self, from: JSONEncoder().encode(compressOff))
+        XCTAssertEqual(again.widgets.hidden, ["compress"])
+    }
+
+    func testVersionOneLayoutsGetConvertInTheDefaultPlace() throws {
+        let old = #"{"sections":{"order":["sound","battery","readings","controls","tools"],"hidden":[]}}"#
+        let layout = try JSONDecoder().decode(PanelLayout.self, from: Data(old.utf8))
+        // The app's default order: Convert right after Compress.
+        var available = PanelLayout.widgetIDs
+        available.insert("convert", at: available.firstIndex(of: "compress")! + 1)
+        let all = layout.widgets.all(available)
+        XCTAssertEqual(all[all.firstIndex(of: "compress")! + 1], "convert")
+        XCTAssertFalse(layout.widgets.hidden.contains("convert"))
+    }
+
+    func testControlsRowHoldsSixButtonsWithConvertAfterCompress() {
+        XCTAssertEqual(PanelControls.ids, ["awake", "clicker", "fan", "sound", "compress", "convert"])
+    }
+
+    func testEachConverterButtonOpensItsOwnMode() {
+        // Compress always compresses, whatever was used last.
+        for last in ConverterPanelMode.allCases {
+            XCTAssertEqual(PanelControls.mode(for: "compress", last: last), .compress, "after \(last)")
+        }
+        // Convert converts, unless resize or crop (in its menu) was chosen last.
+        XCTAssertEqual(PanelControls.mode(for: "convert", last: .compress), .convert)
+        XCTAssertEqual(PanelControls.mode(for: "convert", last: .convert), .convert)
+        XCTAssertEqual(PanelControls.mode(for: "convert", last: .resize), .resize)
+        XCTAssertEqual(PanelControls.mode(for: "convert", last: .crop), .crop)
+        // Their menus: Compress has compress alone; Convert has convert, resize and crop.
+        XCTAssertEqual(PanelControls.modes(for: "compress"), [.compress])
+        XCTAssertEqual(PanelControls.modes(for: "convert"), [.convert, .resize, .crop])
+        // The other controls open no converter mode.
+        for id in ["awake", "clicker", "fan", "sound"] {
+            XCTAssertNil(PanelControls.mode(for: id, last: .compress))
+            XCTAssertNil(PanelControls.modes(for: id))
+        }
     }
 
     func testOldLayoutsBecomeOneList() throws {

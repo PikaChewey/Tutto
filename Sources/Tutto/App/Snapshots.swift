@@ -81,6 +81,13 @@ enum Snapshots {
         // `convert-drag`: as while files are dragged over the panel (the card opens, its actions dashed).
         if only.contains("convert-drag") { PanelDrag.shared.files = true }
         ToolsCard.startsHovered = only.first(where: { $0.hasPrefix("tool-hover:") }).map { String($0.dropFirst(11)) }
+        // `control-hover:<id>`, `control-open:<id>`: the controls row with that control's label up, or its card open;
+        // `control-icons:<set>`: the row with one of the icon sets it was picked from.
+        ControlStripView.startsHovered = only.first(where: { $0.hasPrefix("control-hover:") }).map { String($0.dropFirst(14)) }
+        if let open = only.first(where: { $0.hasPrefix("control-open:") }) { ControlStripView.startsOpen = String(open.dropFirst(13)) }
+        ControlStrip.iconStudy = only.first(where: { $0.hasPrefix("control-icons:") }).map { String($0.dropFirst(14)) }
+        // `appearance:light`: everything in the light look, whatever the Mac is set to (the panel stage).
+        if only.contains("appearance:light") { NSApp.appearance = NSAppearance(named: .aqua) }
         // `sound-levels`: the Sound card's levels open, with some apps turned down and up.
         if only.contains("sound-levels"), let sound = model.sound {
             SoundCard.startsShowingLevels = true
@@ -490,13 +497,15 @@ struct SnapshotExtras {
         }
         study("original") { MenuPanel(model: $0).background(PanelMaterialStandIn()) }
         // The shipped panel (layout A), at full height, at rest and with a control open.
-        for (name, open, levels) in [("panel", nil, false), ("panel-sound", "sound", true), ("panel-clicker", "clicker", false), ("panel-compress", "compress", false)] as [(String, String?, Bool)] {
+        for (name, open, levels) in [("panel", nil, false), ("panel-sound", "sound", true), ("panel-clicker", "clicker", false), ("panel-compress", "compress", false),
+                                  ("panel-convert", "convert", false)] as [(String, String?, Bool)] {
             extras.append(SnapshotExtras(name: name, inDefaultSet: false) { model in
                 ThinScrollStage.limit = 5_000
                 SoundCard.startsShowingLevels = levels
                 ControlStripView.startsOpen = open
-                // The clicker render also shows the Fan chip under the pointer.
-                LensStage.forced = name == "panel-clicker" ? ["chip.fan", "Memory", "Battery"] : []
+                // The clicker render also shows the Fan button under the pointer.
+                ControlStripView.startsHovered = name == "panel-clicker" ? "fan" : nil
+                LensStage.forced = name == "panel-clicker" ? ["Memory", "Battery"] : []
                 return AnyView(MenuPanel(model: model).background(PanelMaterialStandIn()))
             })
         }
