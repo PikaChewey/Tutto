@@ -2843,24 +2843,36 @@ struct ToolHoverKey: PreferenceKey {
 /// Over the whole panel: the hovered tool's name and keys, just above its icon, gliding from icon to icon.
 struct ToolHoverLabel: View {
     var hover: ToolHover?
+    /// The last label up: one on its way out shrinks where it was.
+    @State private var last: ToolHover?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { proxy in
-            if let hover {
-                let bar = proxy[hover.bar]
-                CenteredOver(center: hover.center) {
-                    ToolLabel(title: hover.title, detail: hover.detail, live: hover.live, shortcut: hover.shortcut, lit: hover.lit)
+            let place = hover ?? last
+            let bar = place.map { proxy[$0.bar] } ?? .zero
+            // The label grows from its own bottom edge: it comes and goes inside this frame, which is
+            // moved over the bar. Moved itself, it grew from the panel's top instead, so over the
+            // controls row (low in the panel) it dropped in from far above, and passing the gap
+            // between two buttons bobbed it up and down (2026-12-13: "dont have the text changing
+            // animation where the text like comes from top to bottom").
+            ZStack(alignment: .topLeading) {
+                if let hover {
+                    CenteredOver(center: hover.center) {
+                        ToolLabel(title: hover.title, detail: hover.detail, live: hover.live, shortcut: hover.shortcut, lit: hover.lit)
+                    }
+                    .frame(width: bar.width)
+                    .transition(ThemeStore.liquid && !reduceMotion
+                        ? .scale(scale: 0.55, anchor: .bottom).combined(with: .opacity).animation(.spring(duration: 0.28, bounce: 0.2))
+                        : .opacity.animation(reduceMotion ? nil : .easeOut(duration: 0.12)))
                 }
-                .frame(width: bar.width)
-                .offset(x: bar.minX, y: bar.minY + hover.top)
-                .animation(reduceMotion ? nil : .spring(duration: 0.22, bounce: 0.12), value: hover.id)
-                .transition(ThemeStore.liquid && !reduceMotion
-                    ? .scale(scale: 0.55, anchor: .bottom).combined(with: .opacity).animation(.spring(duration: 0.28, bounce: 0.2))
-                    : .opacity.animation(reduceMotion ? nil : .easeOut(duration: 0.12)))
             }
+            .frame(width: bar.width, alignment: .topLeading)
+            .offset(x: bar.minX, y: bar.minY + (place?.top ?? 0))
+            .animation(reduceMotion ? nil : .spring(duration: 0.22, bounce: 0.12), value: hover?.id)
         }
         .allowsHitTesting(false)
+        .onChange(of: hover?.id, initial: true) { if let hover { last = hover } }
     }
 }
 
