@@ -165,10 +165,29 @@ final class BluetoothBatteries {
     private final class Listener: NSObject {
         private let onChange: @MainActor () -> Void
         init(onChange: @escaping @MainActor () -> Void) { self.onChange = onChange }
+        /// On macOS 26 IOBluetooth calls this on its own coordinator queue, not the main thread: assuming
+        /// the main actor here stopped Tutto (EXC_BREAKPOINT in dispatch_assert_queue when a device connected,
+        /// 2026-12-13). Hop to the main queue first.
         @objc func deviceChanged(_ note: IOBluetoothUserNotification, device: IOBluetoothDevice) {
-            MainActor.assumeIsolated { onChange() }
+            let onChange = self.onChange
+            DispatchQueue.main.async { MainActor.assumeIsolated { onChange() } }
         }
     }
+
+    #if DEBUG
+    /// `--bluetooth-callback-probe`: delivers a connect notification the way macOS 26 does, on a
+    /// background queue, and reports whether the change reached the main actor (instead of stopping the app).
+    static func probeCallbackOffMain() -> Bool {
+        var reached = false
+        let listener = Listener { reached = true }
+        DispatchQueue(label: "probe.iobluetooth.coordinatorQueue").async {
+            _ = listener.perform(#selector(Listener.deviceChanged(_:device:)), with: nil, with: nil)
+        }
+        let deadline = Date().addingTimeInterval(3)
+        while !reached, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        return reached
+    }
+    #endif
 
     // MARK: Previews
 
