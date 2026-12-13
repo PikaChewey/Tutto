@@ -114,6 +114,11 @@ private struct ConverterSettings: View {
                 }
             }
             InkGroup("When it's done") {
+                LabeledRow("Converting replaces the original",
+                           detail: "HEIC to PNG leaves just the PNG; the original goes to the Trash and Undo puts it back. A video's sound or a GIF of it, and a PDF's text or pages, keep the file they came from.") {
+                    InkSwitch(isOn: $converter.replaceOnConvert, label: "Converting replaces the original")
+                }
+                Hairline().opacity(0.6)
                 LabeledRow("Show the results in Finder", detail: "Otherwise a note says what was made; click it to show them.") {
                     InkSwitch(isOn: $converter.revealWhenDone, label: "Show results in Finder")
                 }

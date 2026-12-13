@@ -76,7 +76,7 @@ struct ConvertView: View {
                     Text("Convert")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(Color.ink)
-                    Text("On this Mac, beside the originals, which stay as they are.")
+                    Text(module.replaceOnConvert ? "On this Mac. Converting replaces the original (it goes to the Trash); the rest are made beside it." : "On this Mac, beside the originals, which stay as they are.")
                         .font(.system(size: 12))
                         .foregroundStyle(Color.ink3)
                 }

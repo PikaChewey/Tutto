@@ -237,7 +237,8 @@ private struct ResultCardView: View {
             switch state.content {
             case .file(let made, let count, _, _)?:
                 if count == 1 {
-                    chip("Undo", "arrow.uturn.backward", help: "Move this copy to the Trash") {
+                    chip("Undo", "arrow.uturn.backward",
+                         help: made.replaced.isEmpty ? "Move this copy to the Trash" : "Put the original back and move this file to the Trash") {
                         state.module?.undo(made)
                         card.dismiss()
                     }

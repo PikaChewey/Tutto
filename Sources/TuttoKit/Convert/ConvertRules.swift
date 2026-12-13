@@ -153,6 +153,19 @@ public enum ConvertPlanner {
     public static func combines(_ kinds: [FileKind], into format: OutputFormat) -> Bool {
         format == .pdf && kinds.count > 1 && kinds.allSatisfy { $0 == .image || $0 == .pdf }
     }
+
+    /// Converting replaces the original (it goes to the Trash) when the result is the same thing
+    /// in another format: HEIC to PNG leaves just the PNG (Bryan, 2026-12-12). A file the result was
+    /// only taken from stays: a video's sound or a GIF of it, a PDF's text or its pages as pictures.
+    public static func replacesOriginal(_ kind: FileKind, to format: OutputFormat) -> Bool {
+        switch kind {
+        case .image: true
+        case .video: format != .m4a && format != .gif
+        case .audio, .document, .subtitles: true
+        case .pdf: false
+        default: false
+        }
+    }
 }
 
 /// Names for what the converter writes: beside the original, never over anything.

@@ -24,7 +24,7 @@ struct TuttoApp: App {
     static let isProbeRun: Bool = {
         #if DEBUG
         let flags = ["--snapshot", "--record-probe", "--scroll-probe", "--scroll-events-probe", "--scroll-fade-probe", "--editor-probe",
-                     "--convert-probe", "--cleanup-probe", "--audio-probe", "--volume-probe", "--volume-glitch-probe",
+                     "--convert-probe", "--convert-replace-probe", "--cleanup-probe", "--audio-probe", "--volume-probe", "--volume-glitch-probe",
                      "--sound-module-probe", "--live-volume-check", "--tone-player", "--memory-lab", "--switcher-lab", "--agents-probe", "--click-probe", "--modules-probe"]
         return CommandLine.arguments.contains(where: flags.contains)
         #else
@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if RecordingProbe.runScrollFadeProbeIfRequested() { return NSApp.terminate(nil) }
         if RecordingProbe.runEditorProbeIfRequested() { return NSApp.terminate(nil) }
         if ConvertProbe.runIfRequested() { return NSApp.terminate(nil) }
+        if ConvertProbe.runReplaceIfRequested() { return NSApp.terminate(nil) }
         if ConvertProbe.runCleanupIfRequested() { return NSApp.terminate(nil) }
         if SwitcherLab.runIfRequested() { return NSApp.terminate(nil) }
         if MemoryLab.runIfRequested() { return NSApp.terminate(nil) }

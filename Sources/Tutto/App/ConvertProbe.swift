@@ -40,6 +40,92 @@ enum ConvertProbe {
         return true
     }
 
+    /// `--convert-replace-probe DIR`: converting through the module replaces the original. A HEIC
+    /// becomes a PNG and the HEIC goes to the Trash; Undo puts the HEIC back and trashes the PNG. A
+    /// video's sound (M4A) keeps the video. Writes DIR/report.txt, ending "RESULT PASS" or "RESULT FAIL".
+    static func runReplaceIfRequested() -> Bool {
+        let args = CommandLine.arguments
+        guard let flag = args.firstIndex(of: "--convert-replace-probe"), args.count > flag + 1 else { return false }
+        let dir = URL(fileURLWithPath: args[flag + 1], isDirectory: true)
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var lines: [String] = []
+        func say(_ line: String) {
+            lines.append(line)
+            try? lines.joined(separator: "\n").write(to: dir.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)
+        }
+        var done = false
+        Task { @MainActor in
+            await replaceProbe(dir, say: say)
+            done = true
+        }
+        let started = Date()
+        while !done, Date().timeIntervalSince(started) < 120 { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        if !done { say("TIMED OUT\nRESULT FAIL") }
+        return true
+    }
+
+    @MainActor
+    private static func replaceProbe(_ dir: URL, say: @escaping (String) -> Void) async {
+        let fm = FileManager.default
+        let folder = dir.appendingPathComponent("files", isDirectory: true)
+        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let jpeg = dir.appendingPathComponent("seed.jpg")
+        let heic = folder.appendingPathComponent("photo.heic")
+        let tone = dir.appendingPathComponent("tone.wav")
+        let video = folder.appendingPathComponent("clip.mov")
+        var ok = true
+        func check(_ label: String, _ condition: Bool) {
+            say("\(condition ? "ok  " : "FAIL") \(label)")
+            if !condition { ok = false }
+        }
+        func names() -> [String] { ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).filter { !$0.hasPrefix(".") }.sorted() }
+        do {
+            try makePhoto(jpeg, orientation: 1, gps: false)
+            guard let source = CGImageSourceCreateWithURL(jpeg as CFURL, nil), let picture = CGImageSourceCreateImageAtIndex(source, 0, nil),
+                  let out = CGImageDestinationCreateWithURL(heic as CFURL, UTType.heic.identifier as CFString, 1, nil) else {
+                throw ConvertError("couldn't make the HEIC")
+            }
+            CGImageDestinationAddImage(out, picture, nil)
+            guard CGImageDestinationFinalize(out) else { throw ConvertError("couldn't write the HEIC") }
+            try makeTone(tone)
+            try await makeVideo(video, tone: tone)
+        } catch {
+            say("fixtures failed: \(error.localizedDescription)\nRESULT FAIL")
+            return
+        }
+        let module = ConverterModule()
+        module.replaceOnConvert = true
+        func settle() async {
+            for _ in 0..<600 where module.working != nil || module.made.isEmpty { try? await Task.sleep(for: .milliseconds(50)) }
+            try? await Task.sleep(for: .milliseconds(300))
+            ResultCard.shared.dismiss()
+        }
+        say("before: \(names())")
+        module.run(.convert(.png), on: [heic])
+        await settle()
+        say("after HEIC → PNG: \(names())")
+        check("only photo.png is left", names() == ["clip.mov", "photo.png"])
+        guard let result = module.made.first else { say("no result\nRESULT FAIL"); return }
+        check("the result remembers the original in the Trash", result.replaced.count == 1 && fm.fileExists(atPath: result.replaced[0].trashed.path))
+        let trashedPNG = result.url
+        module.undo(result)
+        try? await Task.sleep(for: .milliseconds(300))
+        say("after Undo: \(names())")
+        check("Undo puts photo.heic back and takes the PNG away", names() == ["clip.mov", "photo.heic"] && !fm.fileExists(atPath: trashedPNG.path))
+        let before = module.made.count
+        module.run(.convert(.m4a), on: [video])
+        for _ in 0..<600 where module.made.count == before { try? await Task.sleep(for: .milliseconds(50)) }
+        try? await Task.sleep(for: .milliseconds(300))
+        ResultCard.shared.dismiss()
+        say("after video → sound: \(names())")
+        check("the video stays beside its sound", names().contains("clip.mov") && names().contains { $0.hasSuffix(".m4a") })
+        // Tidy the Trash: the test files only.
+        for item in module.made.flatMap(\.replaced) where fm.fileExists(atPath: item.trashed.path) { try? fm.removeItem(at: item.trashed) }
+        if fm.fileExists(atPath: trashedPNG.path) { try? fm.removeItem(at: trashedPNG) }
+        say(ok ? "RESULT PASS" : "RESULT FAIL")
+    }
+
     private static func run(_ dir: URL, say: @escaping (String) -> Void) async {
         let fixtures = dir.appendingPathComponent("in", isDirectory: true)
         try? FileManager.default.createDirectory(at: fixtures, withIntermediateDirectories: true)

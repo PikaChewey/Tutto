@@ -37,6 +37,9 @@ final class ConverterModule: ModuleController {
         var after: Int
         var action: ConvertAction
         var date = Date()
+        /// Converting replaced these originals: where each was, and where it is in the Trash, so
+        /// Undo can put it back.
+        var replaced: [(original: URL, trashed: URL)] = []
     }
 
     var settings: CompressionSettings { didSet { save() } }
@@ -49,6 +52,8 @@ final class ConverterModule: ModuleController {
     }
     /// Open a Finder window on the results when a job finishes (otherwise the card offers it).
     var revealWhenDone: Bool { didSet { defaults.set(revealWhenDone, forKey: Keys.reveal) } }
+    /// Converting leaves just the new file: the original goes to the Trash (Undo puts it back).
+    var replaceOnConvert: Bool { didSet { defaults.set(replaceOnConvert, forKey: Keys.replaceOnConvert) } }
     /// What dropping on the panel's card does, and with which format, size or shape.
     var panelMode: PanelDropMode { didSet { defaults.set(panelMode.rawValue, forKey: Keys.panelMode) } }
     var panelFormat: OutputFormat { didSet { defaults.set(panelFormat.rawValue, forKey: Keys.panelFormat) } }
@@ -94,6 +99,7 @@ final class ConverterModule: ModuleController {
         d.removeObject(forKey: "convert.auto")
         wheelEnabled = d.object(forKey: Keys.wheel) as? Bool ?? true
         revealWhenDone = d.bool(forKey: Keys.reveal)
+        replaceOnConvert = d.object(forKey: Keys.replaceOnConvert) as? Bool ?? true
         panelMode = d.string(forKey: Keys.panelMode).flatMap(PanelDropMode.init(rawValue:)) ?? .compress
         panelFormat = d.string(forKey: Keys.panelFormat).flatMap(OutputFormat.init(rawValue:)) ?? .jpeg
         panelResize = d.string(forKey: Keys.panelResize).flatMap(ResizeSpec.init(code:)) ?? .scale(0.5)
@@ -122,7 +128,8 @@ final class ConverterModule: ModuleController {
     // MARK: Jobs
 
     /// Converts, compresses, resizes or crops these files (folders and missing files are skipped),
-    /// after any job already running. The results go beside the originals.
+    /// after any job already running. The results go beside the originals; converting then moves an
+    /// original that the result replaces to the Trash (`replaceOnConvert`).
     func run(_ action: ConvertAction, on urls: [URL]) {
         let files = Self.files(urls)
         guard !files.isEmpty else {
@@ -192,13 +199,18 @@ final class ConverterModule: ModuleController {
     /// Copies beside the originals.
     private func runBeside(_ job: Job, settings: CompressionSettings, progress: @escaping @Sendable (Double) -> Void) async throws {
         let before = job.files.reduce(0) { $0 + Self.size(of: $1) }
-        let outputs = try await ConvertEngine.run(job.action, on: job.files, settings: settings, progress: progress)
+        var outputs = try await ConvertEngine.run(job.action, on: job.files, settings: settings, progress: progress)
         let after = outputs.reduce(0) { $0 + Self.size(of: $1) }
         var latest: Made?
         for (index, output) in outputs.enumerated().reversed() {
             let source = outputs.count == job.files.count ? job.files[index] : nil
-            let made = Made(url: output, before: source.map(Self.size(of:)) ?? (outputs.count == 1 ? before : 0),
+            var made = Made(url: output, before: source.map(Self.size(of:)) ?? (outputs.count == 1 ? before : 0),
                             after: Self.size(of: output), action: job.action)
+            if let source, let moved = replaceOriginal(source, with: output, action: job.action) {
+                made.replaced = [(source, moved.trashed)]
+                made.url = moved.url
+                outputs[index] = moved.url
+            }
             add(made)
             latest = latest ?? made
         }
@@ -250,18 +262,57 @@ final class ConverterModule: ModuleController {
         }
     }
 
+    /// Converting one file into another of the same kind: the original goes to the Trash and the
+    /// new file takes its name ("photo.heic" → "photo.png"; "photo (converted).jpg" → "photo.jpg"
+    /// when the type stayed). Nil when the original stays (the setting is off, or the result was only
+    /// taken from it), or when it couldn't be moved.
+    private func replaceOriginal(_ source: URL, with output: URL, action: ConvertAction) -> (url: URL, trashed: URL)? {
+        guard replaceOnConvert, case .convert(let format) = action,
+              ConvertPlanner.replacesOriginal(FileKind.of(source), to: format),
+              output.standardizedFileURL != source.standardizedFileURL else { return nil }
+        let fm = FileManager.default
+        var trashed: NSURL?
+        do {
+            try fm.trashItem(at: source, resultingItemURL: &trashed)
+        } catch {
+            log.error("Couldn't move \(source.lastPathComponent, privacy: .public) to the Trash: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+        guard let trashed = trashed as URL? else { return nil }
+        // The new file takes the original's name when it only carried "(converted)" to stand apart.
+        var final = output
+        let clean = source.deletingPathExtension().appendingPathExtension(output.pathExtension)
+        if clean != output, !fm.fileExists(atPath: clean.path), (try? fm.moveItem(at: output, to: clean)) != nil { final = clean }
+        return (final, trashed)
+    }
+
     private func add(_ result: Made) {
         made.insert(result, at: 0)
         if made.count > 12 { made.removeLast(made.count - 12) }
     }
 
-    /// Takes a result back: the copy goes to the Trash (the file it was made from is untouched).
+    /// Takes a result back: the copy goes to the Trash, and an original that converting replaced
+    /// comes back out of the Trash to where it was.
     func undo(_ result: Made) {
         made.removeAll { $0.id == result.id }
         if result.action == .compress { savedBytes = max(savedBytes - Int64(max(result.before - result.after, 0)), 0) }
+        let fm = FileManager.default
         do {
-            try FileManager.default.trashItem(at: result.url, resultingItemURL: nil)
-            Toast.shared.show("Moved to the Trash", detail: result.url.lastPathComponent)
+            try fm.trashItem(at: result.url, resultingItemURL: nil)
+            var restored: [String] = []
+            for item in result.replaced where fm.fileExists(atPath: item.trashed.path) {
+                let back = fm.fileExists(atPath: item.original.path)
+                    ? OutputNames.unique(item.original.deletingPathExtension().lastPathComponent, ext: item.original.pathExtension,
+                                         in: item.original.deletingLastPathComponent(), exists: ConvertEngine.exists)
+                    : item.original
+                try fm.moveItem(at: item.trashed, to: back)
+                restored.append(back.lastPathComponent)
+            }
+            if let name = restored.first {
+                Toast.shared.show("Put back \(name)", detail: "\(result.url.lastPathComponent) moved to the Trash")
+            } else {
+                Toast.shared.show("Moved to the Trash", detail: result.url.lastPathComponent)
+            }
         } catch {
             Toast.shared.show("Couldn't undo", detail: error.localizedDescription, duration: 3)
         }
@@ -358,6 +409,7 @@ final class ConverterModule: ModuleController {
         static let settings = "convert.settings"
         static let wheel = "convert.wheel"
         static let reveal = "convert.reveal"
+        static let replaceOnConvert = "convert.replaceOnConvert"
         static let saved = "convert.savedBytes"
         static let panelMode = "convert.panelMode"
         static let panelFormat = "convert.panelFormat"

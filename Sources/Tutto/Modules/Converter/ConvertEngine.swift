@@ -228,7 +228,9 @@ enum ConvertEngine {
         }
         guard let type = imageType(format) else { throw ConvertError("Can't write \(format.title)") }
         let lossy = [.jpeg, .heic, .avif].contains(format)
-        var quality = compress ? settings.imageQuality : (edit == nil ? 0.92 : 0.9)
+        // Converting doesn't compress (Bryan, 2026-12-12): a lossy format is written at full quality
+        // (AVIF at 0.99: macOS's encoder refuses exactly 1).
+        var quality = compress ? settings.imageQuality : (edit == nil ? (format == .avif ? 0.99 : 1.0) : 0.9)
 
         func encode(_ picture: CGImage, _ quality: Double) -> Data? {
             let data = NSMutableData()
@@ -545,8 +547,9 @@ enum ConvertEngine {
         }
         var bitrate = CompressionSettings.videoBitrate(width: size.width, height: size.height, fps: fps,
                                                        quality: compress ? settings.videoQuality : .high, codec: codec)
-        // Converting (not compressing) keeps about the quality it had; it never adds bits it never had.
-        if !compress, edit == nil, sourceRate > 0 { bitrate = Int(min(max(sourceRate, Double(bitrate) * 0.5), Double(bitrate) * 1.5)) }
+        // Converting doesn't compress (Bryan, 2026-12-12): it keeps the source's own bitrate, however
+        // high, rather than capping it at Tutto's "high"; it never adds bits the source never had either.
+        if !compress, edit == nil, sourceRate > 0 { bitrate = max(Int(sourceRate), 1) }
         if compress || edit != nil, sourceRate > 0 { bitrate = min(bitrate, Int(sourceRate * (compress ? 0.9 : 1))) }
 
         let output: URL = switch edit {

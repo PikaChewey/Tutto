@@ -164,4 +164,20 @@ final class TextFormatsTests: XCTestCase {
         let html = MarkdownHTML.html("snake_case_name and 2 * 3 * 4")
         XCTAssertTrue(html.contains("<p>snake_case_name and 2 * 3 * 4</p>"))
     }
+
+    func testConvertingReplacesTheOriginalOnlyForTheSameKindOfThing() {
+        // HEIC to PNG, MOV to MP4, WAV to M4A, Word to PDF, SRT to VTT: one thing in another format.
+        XCTAssertTrue(ConvertPlanner.replacesOriginal(.image, to: .png))
+        XCTAssertTrue(ConvertPlanner.replacesOriginal(.image, to: .pdf))
+        XCTAssertTrue(ConvertPlanner.replacesOriginal(.video, to: .mp4))
+        XCTAssertTrue(ConvertPlanner.replacesOriginal(.audio, to: .m4a))
+        XCTAssertTrue(ConvertPlanner.replacesOriginal(.document, to: .pdf))
+        XCTAssertTrue(ConvertPlanner.replacesOriginal(.subtitles, to: .vtt))
+        // Taken from the file, so the file stays: a video's sound or a GIF of it, a PDF's text or pages.
+        XCTAssertFalse(ConvertPlanner.replacesOriginal(.video, to: .m4a))
+        XCTAssertFalse(ConvertPlanner.replacesOriginal(.video, to: .gif))
+        XCTAssertFalse(ConvertPlanner.replacesOriginal(.pdf, to: .png))
+        XCTAssertFalse(ConvertPlanner.replacesOriginal(.pdf, to: .txt))
+        XCTAssertFalse(ConvertPlanner.replacesOriginal(.other, to: .png))
+    }
 }
