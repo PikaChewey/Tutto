@@ -2860,6 +2860,10 @@ struct ToolHoverLabel: View {
                 if let hover {
                     CenteredOver(center: hover.center) {
                         ToolLabel(title: hover.title, detail: hover.detail, live: hover.live, shortcut: hover.shortcut, lit: hover.lit)
+                            // Moving to the next icon, the words and the pill's width change at once;
+                            // only the place glides. (Animated, the old and new words lay over each
+                            // other while the pill stretched, longest over the controls row.)
+                            .transaction(value: hover.id) { $0.animation = nil }
                     }
                     .frame(width: bar.width)
                     .transition(ThemeStore.liquid && !reduceMotion
