@@ -2907,10 +2907,12 @@ private struct ToolLabel: View {
                     Text("·")
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(Color.ink3)
+                    // Swapped like the name, as on the tools bar: no rolling digits while the
+                    // pointer moves along the row (2026-12-13: "have the text just change like
+                    // the top row").
                     Text(detail)
                         .font(.system(size: 11.5).monospacedDigit())
                         .foregroundStyle(live ? Color.themeAccent : Color.ink2)
-                        .contentTransition(.numericText())
                 }
             }
             .lineLimit(1)
